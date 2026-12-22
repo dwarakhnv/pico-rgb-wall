@@ -65,6 +65,6 @@ WATCHDOG = True
 # Public GitHub repo with this folder's files at the top level, as "user/repo".
 # The Pico compares itself with this branch and updates from the web page or
 # Home Assistant, only when you press the button.
-GITHUB_REPO = ""
+GITHUB_REPO = "dwarakhnv/pico-rgb-wall"
 GITHUB_BRANCH = "main"
 UPDATE_CHECK_CERT = True         # make sure it really is GitHub answering
