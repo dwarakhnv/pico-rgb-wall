@@ -28,6 +28,40 @@ def utc_now():
     return int(time.time()) + _EPOCH_OFFSET
 
 
+_us_base = None         # (UTC in microseconds, ticks_us, time_ns / 1000) at a sync
+
+
+def _ticks_us():
+    try:
+        return time.ticks_us()
+    except AttributeError:              # desktop Python
+        return time.monotonic_ns() // 1000
+
+
+def utc_us():
+    """UTC in microseconds, or None before the first sync. The microsecond
+    counter starts over every 18 minutes; the slower clock says how often."""
+    if _us_base is None:
+        return None
+    utc, us, coarse = _us_base
+    try:
+        d = time.ticks_diff(time.ticks_us(), us)
+    except AttributeError:
+        d = _ticks_us() - us
+    turns = (time.time_ns() // 1000 - coarse - d + (1 << 29)) >> 30
+    return utc + d + (turns << 30)
+
+
+def local_stamp(tz_key, us):
+    """Microseconds UTC -> '2026-12-22 13:10:38.123456 (UTC-05:00)'."""
+    utc = us // 1000000
+    off = utc_offset_s(tz_key, utc)
+    t = time.gmtime(utc + off - _EPOCH_OFFSET)
+    m = abs(off) // 60
+    return "%04d-%02d-%02d %02d:%02d:%02d.%06d (UTC%s%02d:%02d)" % (
+        tuple(t[:6]) + (us % 1000000, "-" if off < 0 else "+", m // 60, m % 60))
+
+
 async def resolve(host, timeout_ms=3000):
     """Host name -> IP address. The built-in lookup stops the whole program for
     many seconds when the internet is down, which would freeze the lights."""
@@ -79,7 +113,7 @@ async def resolve(host, timeout_ms=3000):
 async def sync_ntp(host, timeout_ms=3000):
     """Set the Pico's clock to UTC from NTP. Returns True on success. Waits
     for the reply without blocking, so the light show doesn't stutter."""
-    global synced, last_sync_utc
+    global synced, last_sync_utc, _us_base
     import asyncio
     import socket
     import struct
@@ -90,9 +124,11 @@ async def sync_ntp(host, timeout_ms=3000):
         s.setblocking(False)
         s.sendto(b"\x1b" + bytes(47), addr)
         t0 = ticks_ms()
+        sent = _ticks_us()
         while True:
             try:
                 msg = s.recv(48)
+                came = _ticks_us()
                 break
             except OSError:
                 if ticks_diff(ticks_ms(), t0) > timeout_ms:
@@ -106,6 +142,12 @@ async def sync_ntp(host, timeout_ms=3000):
         t = time.gmtime(unix - _EPOCH_OFFSET)
         import machine
         machine.RTC().datetime((t[0], t[1], t[2], t[6] + 1, t[3], t[4], t[5], 0))
+        # The server's fraction of a second, plus the way back (half the trip).
+        frac = struct.unpack("!I", msg[44:48])[0] * 1000000 >> 32
+        trip = came - sent
+        if not 0 <= trip < timeout_ms * 1000:       # the counter started over
+            trip = 0
+        _us_base = (unix * 1000000 + frac + trip // 2, came, time.time_ns() // 1000)
         synced = True
         last_sync_utc = unix
         return True

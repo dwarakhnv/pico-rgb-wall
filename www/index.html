@@ -142,6 +142,7 @@ input[type=color]{width:100%;height:42px;border:0;background:none;padding:0}
 <section>
   <h2>Software update</h2>
   <p class="hint" id="upst"></p>
+  <p class="hint" id="upchk"></p>
   <div class="row"><button id="upcheck">Check for updates</button><button id="upgo" class="pri" style="display:none">Update now</button></div>
 </section>
 
@@ -281,6 +282,7 @@ function paintUp(u){
   else if(u.changed)t+='Up to date.';
   if(u.failed&&!u.busy)t+=' The last update ('+u.failed.slice(0,7)+') didn’t start properly, so the previous version was put back.';
   $('upst').textContent=t;
+  const k=u.last_check;$('upchk').textContent=k?'Last checked: '+k.time+'. Checks so far: '+k.count+'. The last one made '+k.requests+(k.requests===1?' request':' requests')+' to GitHub.':'Never checked.';
   $('upcheck').disabled=!!u.busy||!u.repo||u.trial;$('upgo').disabled=!!u.busy;
   $('upgo').style.display=n&&!u.trial?'':'none';
   clearTimeout(upt);if(u.busy)upt=setTimeout(refresh,700);

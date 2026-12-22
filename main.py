@@ -159,7 +159,8 @@ async def main():
     # ---- 4. extras: never in the way of the lights
     try:
         from ota import Updater
-        app.updater = Updater(lambda: wifi.state == "connected", app.flush)
+        app.updater = Updater(lambda: wifi.state == "connected", app.flush,
+                              lambda: app.settings["tz"])
         asyncio.create_task(app.updater.run(lambda: render_errors == 0))
         print("[boot] firmware:", app.updater.installed_name())
     except Exception as e:

@@ -36,6 +36,7 @@ TIMEOUT_S = 20
 # Never updated: the safety net itself, and files made on the Pico.
 KEEP = ("boot.py", "settings.json", "wifi.json", "mqtt.json")
 INSTALLED = "ota/installed.json"
+CHECKS = "ota/checks.json"      # when GitHub was last contacted, and how often
 
 
 def wanted(path):
@@ -123,6 +124,8 @@ def _tls():
 class Https:
     """One connection, used for several requests (connecting is the slow part)."""
 
+    requests = 0                # sent since the start, by all connections
+
     def __init__(self, host):
         self.host = host
         self.r = self.w = None
@@ -156,6 +159,7 @@ class Https:
         """Send the response body to sink(bytes) in small pieces."""
         if self.w is None:
             await self.open()
+        Https.requests += 1
         self.w.write(("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: pico-light\r\n"
                       "Accept: */*\r\n"
                       "Accept-Encoding: identity\r\n\r\n" % (path, self.host)).encode())
@@ -259,11 +263,13 @@ class Pack:
 
 # ---------------------------------------------------------------- updater
 class Updater:
-    def __init__(self, is_online, before_restart=None):
+    def __init__(self, is_online, before_restart=None, tz=None):
         self.repo = getattr(config, "GITHUB_REPO", "")
         self.branch = getattr(config, "GITHUB_BRANCH", "main")
         self.is_online = is_online
         self.before_restart = before_restart    # e.g. save pending settings
+        self.tz = tz or (lambda: "UTC")         # time zone for "last checked"
+        self.checks = _read(CHECKS)             # {"count", "us", "requests"}
         self.busy = ""              # "" | "checking" | "installing" | "restarting"
         self.percent = 0
         self.error = ""
@@ -287,8 +293,15 @@ class Updater:
         """For Home Assistant: the same as installed when up to date."""
         return self._name(self.latest) if self.changed else self.installed_name()
 
+    def last_check(self):
+        c = self.checks
+        if not c.get("count"):
+            return None
+        return {"count": c["count"], "requests": c["requests"],
+                "time": timekeeping.local_stamp(self.tz(), c["us"])}
+
     def status(self):
-        return {"repo": self.repo, "busy": self.busy, "percent": self.percent,
+        return {"last_check": self.last_check(), "repo": self.repo, "busy": self.busy, "percent": self.percent,
                 "error": self.error, "installed": self.installed, "latest": self.latest,
                 "installed_name": self.installed_name(),
                 "changed": self.changed, "trial": self.trial,
@@ -329,6 +342,18 @@ class Updater:
         self.busy = ""
 
     async def _check(self):
+        before = Https.requests
+        us = timekeeping.utc_us() or timekeeping.utc_now() * 1000000
+        try:
+            await self._compare()
+        finally:                            # failed checks count too
+            self.checks = {"count": self.checks.get("count", 0) + 1, "us": us,
+                           "requests": Https.requests - before}
+            boot._mkdirs(CHECKS)
+            _write(CHECKS, self.checks)
+            print("[ota] check %d: %s" % (self.checks["count"], self.last_check()["time"]))
+
+    async def _compare(self):
         self.busy = "checking"
         self._todo = []
         self.changed = None

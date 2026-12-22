@@ -61,6 +61,8 @@ an update after you pressed **Check for updates**.
 
 - A check downloads the repo as one compressed file (about 90 KB) and compares every
   program file by checksum. **Update now** installs only what differs, from that file.
+- Each check is 1 request to GitHub, or 2 when there is an update (the second gets its
+  description). The page shows when the last check was, and how many there have been.
 - `boot.py` swaps the files in at the restart. The new version must run without
   errors and be on WiFi for 30 seconds within 3 minutes. If it doesn't manage that in
   two starts, the old version is put back.
