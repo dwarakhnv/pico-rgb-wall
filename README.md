@@ -86,7 +86,7 @@ an update after you pressed **Check for updates**.
 | `leds.py` | PIO + DMA WS2812B driver, one state machine per data pin, power limiter |
 | `layout.py` | Turns layout.json into per-pixel x/y/radius/angle/position data |
 | `engine.py` | Patterns (triangles and lines each get their own) + wiring-test modes |
-| `boot.py` / `ota.py` / `ca_certs.py` | GitHub updates: safe swap at start-up, download, GitHub's certificates |
+| `boot.py` / `updater.py` / `ca_certs.py` | GitHub updates: safe swap at start-up, download, GitHub's certificates |
 | `ha_link.py` / `homeassistant.py` | Home Assistant: MQTT client + auto-discovery / what the NanoPixel offers |
 | `timekeeping.py` | Internet time, time zones and daylight saving (for night mode) |
 | `app.py` / `web_server.py` | Settings, favourites, night mode, JSON API, page serving |

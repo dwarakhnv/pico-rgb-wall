@@ -16,7 +16,7 @@ install. Options: `--port 9000`, `--no-browser`, and
 
 This is a PC tool. It lives in the NanoPixel repo for convenience, but is never
 copied to the Pico: MicroPico skips it (`.vscode/settings.json`) and so does the
-GitHub updater (`wanted()` in `ota.py`).
+GitHub updater (`wanted()` in `updater.py`).
 
 Everything autosaves to `data/`:
 

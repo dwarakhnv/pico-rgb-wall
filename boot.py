@@ -4,7 +4,7 @@
 # Updates never replace this file: it is the safety net. If it ever has to
 # change, upload it over USB.
 #
-#   ota/new/   files downloaded and checked by ota.py
+#   ota/new/   files downloaded and checked by updater.py
 #   ota/old/   the files they replaced
 #   ota/state.json   {"step": "ready" | "trial" | "undo", "files": [...], "tries": n}
 #
@@ -88,7 +88,7 @@ def _guard():
 
 def _expired():
     import machine
-    if _exists(STATE):       # ota.confirm() removes it
+    if _exists(STATE):       # Updater.confirm() removes it
         machine.reset()
 
 
@@ -123,7 +123,7 @@ def run():
         os.remove(STATE)
 
 
-if __name__ == "__main__":      # not when ota.py imports the helpers above
+if __name__ == "__main__":      # not when updater.py imports the helpers above
     try:
         run()
     except Exception as e:

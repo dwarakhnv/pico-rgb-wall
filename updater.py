@@ -1,4 +1,4 @@
-# ota.py - updates this Pico from its public GitHub repo. (Same file in every
+# updater.py - updates this Pico from its public GitHub repo. (Same file in every
 # light project; the repo name is in config.py.)
 #
 # Nothing here runs by itself: GitHub is only contacted when someone presses
@@ -13,6 +13,9 @@
 # install()  unpacks the files that differ to ota/new, checks each one, and
 #            restarts. boot.py then swaps them in, and puts the old ones back if
 #            the new version doesn't call confirm() in time.
+#
+# Never name a module like a folder on the Pico (such as ota/): MicroPython would
+# import the folder instead.
 #
 # Only program files are touched (see wanted()). WiFi, Home Assistant login,
 # settings and favourites live in files that are never in the repo.

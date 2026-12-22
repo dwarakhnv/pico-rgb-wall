@@ -101,7 +101,8 @@ async def render_loop(app):
 async def main():
     print("[boot] NanoPixel starting")
     if machine.reset_cause() == machine.WDT_RESET:
-        log("rebooted by watchdog (the program had frozen)")
+        # The chip reports an ordinary software restart the same way.
+        log("restarted by the program (reboot button, update, crash) or the watchdog")
 
     # ---- 1. LEDs
     from leds import Strips
@@ -158,7 +159,7 @@ async def main():
 
     # ---- 4. extras: never in the way of the lights
     try:
-        from ota import Updater
+        from updater import Updater
         app.updater = Updater(lambda: wifi.state == "connected", app.flush,
                               lambda: app.settings["tz"])
         asyncio.create_task(app.updater.run(lambda: render_errors == 0))
