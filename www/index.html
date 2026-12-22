@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NanoPixel</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#111;color:#eee;margin:0 auto;padding:14px;max-width:620px}
+h1{font-size:1.35em;margin:.2em 0}h2{font-size:1em;margin:0 0 10px;color:#aaa;font-weight:600}
+section{background:#1e1e1e;border-radius:12px;padding:14px;margin:12px 0}
+label{display:block;margin:10px 0 4px;color:#aaa;font-size:.92em}
+select,button,input[type=range]{font-size:16px;border-radius:8px;box-sizing:border-box;width:100%}
+select{padding:9px;border:1px solid #444;background:#2a2a2a;color:#eee}
+button{padding:10px;border:0;background:#3a3a3a;color:#eee;font-weight:600}
+button:disabled{opacity:.45}button.on{background:#16a34a}button.night{background:#4f46e5}
+input[type=time],input[type=text],input[type=password],input[type=number]{font-size:16px;width:100%;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #444;background:#2a2a2a;color:#eee}
+.chk{display:flex;gap:8px;align-items:center;color:#eee}.chk input{width:20px;height:20px}
+.fav{display:flex;gap:6px;margin:6px 0}.fav button{width:auto}.fav .go{flex:1;text-align:left;overflow-wrap:anywhere}
+.fav .go.cur{background:#16a34a}
+#nb{background:#312e81;padding:10px;border-radius:8px;display:none;font-size:.9em;line-height:1.4}button.pri{background:#2563eb}button.warn{background:#991b1b}
+input[type=color]{width:100%;height:42px;border:0;background:none;padding:0}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.top{display:flex;justify-content:space-between;align-items:center}
+#net{font-size:.85em;color:#888;text-align:right}
+#pv svg{width:100%;height:auto;background:#000;border-radius:8px;touch-action:manipulation}
+#pv .pc{fill:none;stroke:#333;stroke-width:6;cursor:pointer}
+#pv .pc:hover,#pv .pc.sel{stroke:#2563eb}
+#pv text{fill:#777;font-size:26px;text-anchor:middle;pointer-events:none}
+.hint{color:#888;font-size:.85em;line-height:1.4}
+#err{background:#7f1d1d;padding:10px;border-radius:8px;display:none}
+.pw{font-size:.85em;color:#aaa}.pw b.lim{color:#f87171}
+</style></head><body>
+<div class="top"><h1>NanoPixel</h1><div id="net">…</div></div>
+<div id="err"></div>
+
+<section>
+  <div class="row"><button id="power">Power</button><button id="nightbtn">Night mode</button></div>
+  <p id="nb"></p>
+  <label>Brightness <span id="bv"></span></label><input type="range" id="brightness" min="1" max="100">
+  <label>Speed <span id="sv"></span></label><input type="range" id="speed" min="1" max="10">
+</section>
+
+<section>
+  <h2>Favourites</h2>
+  <div id="favs"></div>
+  <div class="row"><input type="text" id="favname" maxlength="30" placeholder="Name for the current look">
+  <button id="favadd" class="pri" style="flex:0 0 auto;width:auto">Save</button></div>
+  <p class="hint" id="favmsg">Saves both patterns, the speed and the colours. Brightness stays as it is.</p>
+</section>
+
+<section>
+  <h2>Patterns</h2>
+  <label>Triangles + lines together</label><select id="both"></select>
+  <div class="row">
+    <div><label>Triangles</label><select id="tri_pattern"></select></div>
+    <div><label>Lines</label><select id="line_pattern"></select></div>
+  </div>
+  <div class="row">
+    <div><label>Colour 1</label><input type="color" id="color1"></div>
+    <div><label>Colour 2</label><input type="color" id="color2"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Night mode</h2>
+  <label class="chk"><input type="checkbox" id="n_enabled"> Every night</label>
+  <div class="row">
+    <div><label>From</label><input type="time" id="n_start"></div>
+    <div><label>To</label><input type="time" id="n_end"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="n_on"> Lights on during the night</label>
+  <div id="nlook">
+    <label>Triangles + lines together</label><select id="n_both"></select>
+    <div class="row">
+      <div><label>Triangles</label><select id="n_tri_pattern"></select></div>
+      <div><label>Lines</label><select id="n_line_pattern"></select></div>
+    </div>
+    <label>Brightness <span id="n_bv"></span></label><input type="range" id="n_brightness" min="1" max="100">
+    <label>Speed <span id="n_sv"></span></label><input type="range" id="n_speed" min="1" max="10">
+    <div class="row">
+      <div><label>Colour 1</label><input type="color" id="n_color1"></div>
+      <div><label>Colour 2</label><input type="color" id="n_color2"></div>
+    </div>
+  </div>
+  <label>Time zone</label><select id="tz"></select>
+  <p class="hint" id="ntime"></p>
+</section>
+
+<section id="pv">
+  <div class="top"><h2>Layout</h2>
+  <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="live" checked> live colours</label></div>
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <p class="hint">This is how the firmware thinks your pieces are laid out (from layout.json).
+  Tap a piece to light just that piece on the real thing: <b style="color:#4ade80">green</b> = first LED (data in),
+  <b style="color:#f87171">red</b> = last LED (data out).</p>
+</section>
+
+<section>
+  <h2>Wiring test</h2>
+  <div class="row">
+    <button id="walk">Walk pieces</button>
+    <button id="outs">Colour by data pin</button>
+    <button id="stop" class="pri">Back to show</button>
+  </div>
+  <p class="hint" id="testinfo">Walk lights each piece in chain order for 1.5 s.
+  Colour by data pin: GP pin 1st = red, 2nd = green, 3rd = blue, 4th = white.</p>
+  <div class="pw" id="pw"></div>
+</section>
+
+<section>
+  <h2>Home Assistant</h2>
+  <p class="hint" id="hast"></p>
+  <div class="row">
+    <div style="flex:2"><label>Server IP address</label><input type="text" id="hahost" placeholder="192.168.1.20" autocapitalize="off" autocorrect="off"></div>
+    <div><label>Port</label><input type="number" id="haport" value="1883"></div>
+  </div>
+  <div class="row">
+    <div><label>MQTT user</label><input type="text" id="hauser" placeholder="nanopixel" autocapitalize="off" autocorrect="off"></div>
+    <div><label>MQTT password</label><input type="password" id="hapass" autocomplete="off"></div>
+  </div>
+  <p></p>
+  <button id="hasave" class="pri">Save &amp; connect</button>
+  <p class="hint" id="hamsg">Leave the address empty to switch this off.</p>
+</section>
+
+<section>
+  <h2>Software update</h2>
+  <p class="hint" id="upst"></p>
+  <div class="row"><button id="upcheck">Check for updates</button><button id="upgo" class="pri" style="display:none">Update now</button></div>
+</section>
+
+<section>
+  <h2>WiFi</h2>
+  <p class="hint" id="wifi"></p>
+  <div class="row">
+    <button onclick="location.href='/setup'">Change WiFi</button>
+    <button class="warn" id="forget">Forget WiFi</button>
+    <button id="reboot">Reboot</button>
+  </div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+let S={}, N={}, ST=null, L=null, dots=[], pend={}, tmr=null, npend={}, ntmr=null, busy=0;
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+// Changes are batched; while any are unsent or in flight, polled state is ignored.
+function sender(url,take,clear){return async()=>{const b=take();clear();busy++;
+  try{const r=await post(url,b);if(r.ok&&url==='/api/night'){ST=await r.json();N=ST.night.config;if(!Object.keys(pend).length)S=ST.settings}}catch(e){}
+  busy--;paint()}}
+const sendSet=sender('/api/set',()=>pend,()=>pend={}), sendNight=sender('/api/night',()=>npend,()=>npend={});
+function set(o){Object.assign(S,o);Object.assign(pend,o);clearTimeout(tmr);tmr=setTimeout(sendSet,120);paint()}
+function setN(o){Object.assign(N,o);Object.assign(npend,o);clearTimeout(ntmr);ntmr=setTimeout(sendNight,250);paint()}
+const LOOK=['brightness','speed','tri_pattern','line_pattern','color1','color2'];
+const put=(id,v)=>{const e=$(id);if(document.activeElement!==e||e.tagName==='SELECT')e.value=v};
+const sameLook=f=>['tri_pattern','line_pattern','speed','color1','color2'].every(k=>f[k]===S[k]);
+function paint(){
+  $('power').textContent=S.on?'On':'Off';$('power').className=S.on?'on':'';
+  $('bv').textContent=S.brightness+'%';$('sv').textContent=S.speed;
+  for(const k of LOOK)put(k,S[k]);
+  put('both',S.tri_pattern===S.line_pattern?S.tri_pattern:'');
+  if(!ST)return;
+  const act=ST.night.active;
+  $('nightbtn').textContent=act?'Night mode: on':'Night mode: off';$('nightbtn').className=act?'night':'';
+  $('nb').style.display=act?'block':'none';
+  $('nb').textContent='Night mode is on'+(N.enabled&&ST.time?' until '+N.end:' until you turn it off')+
+    '. Changes you make now last until it ends, then your normal look comes back.';
+  $('n_enabled').checked=N.enabled;$('n_on').checked=N.on;$('nlook').style.display=N.on?'':'none';
+  put('n_start',N.start);put('n_end',N.end);
+  for(const k of LOOK)put('n_'+k,N[k]);
+  put('n_both',N.tri_pattern===N.line_pattern?N.tri_pattern:'');
+  $('n_bv').textContent=N.brightness+'%';$('n_sv').textContent=N.speed;
+  put('tz',npend.tz||ST.tz);
+  $('ntime').textContent=ST.time?('The lights think it is '+ST.time+'.'):'Waiting for the time from the internet. The schedule starts once it has it.';
+  paintFavs();
+}
+let favKey='';
+function paintFavs(){
+  const key=JSON.stringify([ST.favorites,S]);if(key===favKey)return;favKey=key;
+  const box=$('favs');box.textContent='';
+  for(const f of ST.favorites){
+    const row=document.createElement('div');row.className='fav';
+    const b=(t,label,fn,c)=>{const e=document.createElement('button');e.textContent=t;e.title=label;e.setAttribute('aria-label',label+' '+f.name);if(c)e.className=c;e.onclick=fn;row.appendChild(e)};
+    b(f.name,'Show',()=>fav({action:'apply',id:f.id}),'go'+(sameLook(f)?' cur':''));
+    b('Rename','Rename',()=>{const n=prompt('New name',f.name);if(n&&n.trim())fav({action:'rename',id:f.id,name:n})});
+    b('Update','Replace with the current look:',()=>{if(confirm('Replace "'+f.name+'" with the current look?'))fav({action:'update',id:f.id})});
+    b('✕','Delete',()=>{if(confirm('Delete "'+f.name+'"?'))fav({action:'delete',id:f.id})},'warn');
+    box.appendChild(row)}
+}
+async function fav(o){
+  clearTimeout(tmr);if(Object.keys(pend).length)await sendSet();
+  busy++;let ok=false;
+  try{const r=await post('/api/favorites',o),j=await r.json();ok=r.ok;
+    if(ok){ST=j;S=j.settings;N=j.night.config}
+    $('favmsg').textContent=ok?({add:'Saved.',apply:'',rename:'Renamed.',update:'Updated.',delete:'Deleted.'})[o.action]:j.error}
+  catch(e){$('favmsg').textContent='Could not reach the lights.'}
+  busy--;paint();return ok}
+async function refresh(){
+  if(busy)return;
+  let st;try{st=await (await fetch('/api/state')).json()}catch(e){$('net').textContent='offline';return}
+  if(!$('tri_pattern').options.length){
+    const o=st.patterns.map(p=>'<option value="'+p[0]+'">'+p[1]+'</option>').join('');
+    for(const k of ['tri_pattern','line_pattern','n_tri_pattern','n_line_pattern'])$(k).innerHTML=o;
+    for(const k of ['both','n_both'])$(k).innerHTML='<option value="" disabled>Different patterns</option>'+o;
+    try{$('tz').innerHTML=(await (await fetch('/api/timezones')).json()).map(t=>'<option value="'+t[0]+'">'+t[1]+'</option>').join('')}catch(e){}}
+  if(!busy&&!Object.keys(pend).length&&!Object.keys(npend).length){ST=st;S=st.settings;N=st.night.config}
+  paint();
+  paintHA(st.ha);paintUp(st.update);
+  const w=st.wifi||{};
+  $('net').textContent=w.state==='connected'?(w.ssid+' · '+w.ip):('WiFi: '+w.state);
+  $('wifi').innerHTML=w.state==='connected'?('Connected to <b>'+w.ssid+'</b> at '+w.ip+' (http://'+w.hostname+'.local)'):
+    ('Not on WiFi ('+w.state+(w.error?', '+w.error:'')+'). Setup network <b>'+w.ap_ssid+'</b> is '+(w.ap?'on':'off')+'.');
+  $('pw').innerHTML='Estimated power: '+st.power.map(p=>'GP'+p.pin+' '+(p.ma/1000).toFixed(1)+' A'+
+    (p.limited?' <b class="lim">(limited to '+(p.max_ma/1000).toFixed(1)+' A)</b>':'')).join(' · ');
+  $('testinfo').innerHTML=st.test?('Testing: <b>'+st.test.mode+(st.test.piece?' '+st.test.piece:'')+'</b>'):$('testinfo').innerHTML;
+  document.querySelectorAll('.pc').forEach(p=>p.classList.toggle('sel',!!(st.test&&st.test.piece===p.dataset.n)));
+  if(st.layout_error){$('err').style.display='block';$('err').textContent=st.layout_error}
+}
+function paintUp(u){
+  if(!u)return;
+  const n=u.changed?u.changed.length:0;let t='Installed: '+u.installed_name+(u.installed?' ('+u.installed.date+')':'')+'. ';
+  if(!u.repo)t+='No GitHub repo set in config.py yet.';
+  else if(u.busy==='checking')t+='Checking GitHub…';
+  else if(u.busy==='downloading')t+='Downloading… '+u.percent+'%';
+  else if(u.busy==='restarting')t+='Restarting with the new version. This page comes back by itself.';
+  else if(u.error)t+='Update check failed: '+u.error+'.';
+  else if(u.trial)t+='Trying out the new version. It is kept once it has run well for half a minute.';
+  else if(n)t+='Update available, '+n+(n===1?' file':' files')+', '+u.latest.date+': “'+u.latest.message.split('\n')[0]+'”';
+  else if(u.changed)t+='Up to date.';
+  if(u.failed&&!u.busy)t+=' The last update ('+u.failed.slice(0,7)+') didn’t start properly, so the previous version was put back.';
+  $('upst').textContent=t;
+  $('upcheck').disabled=!!u.busy||!u.repo||u.trial;$('upgo').disabled=!!u.busy;
+  $('upgo').style.display=n&&!u.trial?'':'none';
+  clearTimeout(upt);if(u.busy)upt=setTimeout(refresh,700);
+}
+let upt=null,haFilled=false;
+function paintHA(h){
+  if(!h)return;
+  $('hast').textContent={off:'Not set up. The lights work fine without it.',waiting:'Waiting for WiFi.',connecting:'Connecting…',
+    connected:'Connected to '+h.host+'.',error:'Not connected: '+h.error+'. Retrying by itself.'}[h.state];
+  if(!haFilled){haFilled=true;$('hahost').value=h.host;$('haport').value=h.port;$('hauser').value=h.user}
+  $('hapass').placeholder=h.host?'saved (unchanged)':'';
+}
+async function layout(){
+  L=await (await fetch('/api/layout')).json();
+  const svg=$('svg'),k=1000/255;let mx=0,my=0;
+  L.x.forEach((x,i)=>{mx=Math.max(mx,x*k);my=Math.max(my,L.y[i]*k)});
+  L.pieces.forEach(p=>p.path.forEach(q=>{mx=Math.max(mx,q[0]);my=Math.max(my,q[1])}));
+  svg.setAttribute('viewBox','-40 -40 '+(mx+80)+' '+(my+80));
+  for(const p of L.pieces){
+    const el=document.createElementNS(NS,p.closed?'polygon':'polyline');
+    el.setAttribute('points',p.path.map(q=>q.join(',')).join(' '));el.setAttribute('class','pc');el.dataset.n=p.name;
+    const t=document.createElementNS(NS,'title');t.textContent=p.name+' · GP'+L.outputs[p.output].pin+' · LEDs '+p.start+'-'+(p.start+p.count-1);
+    el.appendChild(t);el.onclick=()=>post('/api/test',{mode:'piece',piece:p.name}).then(refresh);svg.appendChild(el);
+    const cx=p.path.reduce((a,q)=>a+q[0],0)/p.path.length,cy=p.path.reduce((a,q)=>a+q[1],0)/p.path.length;
+    const tx=document.createElementNS(NS,'text');tx.setAttribute('x',cx);tx.setAttribute('y',cy+9);tx.textContent=p.name;svg.appendChild(tx);
+  }
+  const lit=new Set();L.pieces.forEach(p=>{for(let i=p.start+p.skip;i<p.start+p.skip+p.lit;i++)lit.add(i)});
+  for(let i=0;i<L.n;i++){
+    if(!lit.has(i)){dots.push(null);continue}
+    const c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',L.x[i]*k);c.setAttribute('cy',L.y[i]*k);c.setAttribute('r',9);c.setAttribute('fill','#222');
+    c.style.pointerEvents='none';svg.appendChild(c);dots.push(c)}
+}
+async function frame(){
+  if($('live').checked&&!document.hidden&&L){
+    try{const b=new Uint8Array(await (await fetch('/api/frame')).arrayBuffer());
+      for(let i=0;i<dots.length;i++)if(dots[i])dots[i].setAttribute('fill','rgb('+b[i*3]+','+b[i*3+1]+','+b[i*3+2]+')')}catch(e){}}
+  setTimeout(frame,250);
+}
+$('power').onclick=()=>set({on:!S.on});
+$('nightbtn').onclick=()=>{if(ST)setN({active:!ST.night.active})};
+for(const [pre,f] of [['',set],['n_',setN]]){
+  for(const k of ['brightness','speed'])$(pre+k).oninput=e=>f({[k]:+e.target.value});
+  for(const k of ['tri_pattern','line_pattern'])$(pre+k).onchange=e=>f({[k]:e.target.value});
+  for(const k of ['color1','color2'])$(pre+k).oninput=e=>f({[k]:e.target.value});
+  $(pre+'both').onchange=e=>f({tri_pattern:e.target.value,line_pattern:e.target.value});
+}
+for(const k of ['enabled','on'])$('n_'+k).onchange=e=>setN({[k]:e.target.checked});
+for(const k of ['start','end'])$('n_'+k).onchange=e=>{if(e.target.value)setN({[k]:e.target.value})};
+$('tz').onchange=e=>setN({tz:e.target.value});
+$('favadd').onclick=async()=>{if(await fav({action:'add',name:$('favname').value}))$('favname').value=''};
+const upd=a=>post('/api/update',{action:a}).then(()=>setTimeout(refresh,300));
+$('upcheck').onclick=()=>upd('check');
+$('upgo').onclick=()=>{if(confirm('Install the update? The lights go dark for a few seconds.'))upd('install')};
+$('hasave').onclick=async()=>{
+  try{const r=await post('/api/homeassistant',{host:$('hahost').value,port:$('haport').value,user:$('hauser').value,password:$('hapass').value}),j=await r.json();
+    $('hamsg').textContent=r.ok?'Saved.':j.error;if(r.ok){$('hapass').value='';paintHA(j.ha);setTimeout(refresh,1500)}}
+  catch(e){$('hamsg').textContent='Could not reach the lights.'}};
+$('walk').onclick=()=>post('/api/test',{mode:'walk'}).then(refresh);
+$('outs').onclick=()=>post('/api/test',{mode:'outputs'}).then(refresh);
+$('stop').onclick=()=>post('/api/test',{mode:'off'}).then(()=>{$('testinfo').textContent='Back to the show.';refresh()});
+$('forget').onclick=()=>{if(confirm('Forget the saved WiFi? The lights open the setup network.'))post('/api/forget',{})};
+$('reboot').onclick=()=>{if(confirm('Reboot the lights?'))post('/api/reboot',{})};
+refresh().then(layout).then(frame);setInterval(refresh,3000);
+</script>
+</body></html>

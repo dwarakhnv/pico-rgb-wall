@@ -1,0 +1,282 @@
+{
+ "name": "My layout",
+ "grid": 10,
+ "snapGrid": true,
+ "snapVertex": true,
+ "showIdx": false,
+ "showChain": true,
+ "rotStep": 15,
+ "outputs": [
+  {
+   "pin": 0,
+   "max_ma": 7400
+  },
+  {
+   "pin": 1,
+   "max_ma": 6500
+  },
+  {
+   "pin": 2,
+   "max_ma": 2600
+  },
+  {
+   "pin": 3,
+   "max_ma": 2600
+  }
+ ],
+ "instances": [
+  {
+   "id": "akjl26vs",
+   "name": "T1",
+   "comp": "ldpoawar",
+   "x": 0,
+   "y": 0,
+   "rot": 60,
+   "flip": false,
+   "output": 0,
+   "group": ""
+  },
+  {
+   "id": "q9kkqduo",
+   "name": "T2",
+   "comp": "ldpoawar",
+   "x": -80,
+   "y": -100,
+   "rot": 0,
+   "flip": false,
+   "output": 0,
+   "group": ""
+  },
+  {
+   "id": "g60c5jfa",
+   "name": "T3",
+   "comp": "ldpoawar",
+   "x": -210,
+   "y": -80,
+   "rot": 180,
+   "flip": false,
+   "output": 0,
+   "group": ""
+  },
+  {
+   "id": "ik0eav2c",
+   "name": "T4",
+   "comp": "ldpoawar",
+   "x": -340,
+   "y": -100,
+   "rot": 0,
+   "flip": false,
+   "output": 0,
+   "group": ""
+  },
+  {
+   "id": "0xos8w1k",
+   "name": "T5",
+   "comp": "ldpoawar",
+   "x": -430,
+   "y": -150,
+   "rot": 180,
+   "flip": false,
+   "output": 0,
+   "group": ""
+  },
+  {
+   "id": "9j7h5f7g",
+   "name": "T6",
+   "comp": "ldpoawar",
+   "x": -560,
+   "y": -170,
+   "rot": 240,
+   "flip": false,
+   "output": 0,
+   "group": ""
+  },
+  {
+   "id": "6ukebhan",
+   "name": "T7",
+   "comp": "ldpoawar",
+   "x": -610,
+   "y": -290,
+   "rot": 180,
+   "flip": false,
+   "output": 0,
+   "group": ""
+  },
+  {
+   "id": "joccznpe",
+   "name": "T8",
+   "comp": "ldpoawar",
+   "x": -740,
+   "y": -310,
+   "rot": 0,
+   "flip": false,
+   "output": 0,
+   "group": ""
+  },
+  {
+   "id": "2rzkukea",
+   "name": "T9",
+   "comp": "ldpoawar",
+   "x": 80,
+   "y": -100,
+   "rot": 0,
+   "flip": false,
+   "output": 1,
+   "group": ""
+  },
+  {
+   "id": "8a9x79fo",
+   "name": "T10",
+   "comp": "ldpoawar",
+   "x": 210,
+   "y": -80,
+   "rot": 180,
+   "flip": false,
+   "output": 1,
+   "group": ""
+  },
+  {
+   "id": "ooqypm9b",
+   "name": "T11",
+   "comp": "ldpoawar",
+   "x": 340,
+   "y": -100,
+   "rot": 120,
+   "flip": false,
+   "output": 1,
+   "group": ""
+  },
+  {
+   "id": "ft3r9q95",
+   "name": "T12",
+   "comp": "ldpoawar",
+   "x": 440,
+   "y": -140,
+   "rot": 300,
+   "flip": false,
+   "output": 1,
+   "group": ""
+  },
+  {
+   "id": "qmog7dtx",
+   "name": "T13",
+   "comp": "ldpoawar",
+   "x": 580,
+   "y": -170,
+   "rot": 0,
+   "flip": false,
+   "output": 1,
+   "group": ""
+  },
+  {
+   "id": "c178r85i",
+   "name": "T14",
+   "comp": "ldpoawar",
+   "x": 640,
+   "y": -290,
+   "rot": 300,
+   "flip": false,
+   "output": 1,
+   "group": ""
+  },
+  {
+   "id": "z6qi74r0",
+   "name": "T15",
+   "comp": "ldpoawar",
+   "x": 770,
+   "y": -300,
+   "rot": 0,
+   "flip": false,
+   "output": 1,
+   "group": ""
+  },
+  {
+   "id": "wm9gqr6a",
+   "name": "L1",
+   "comp": "ypa9hpu7",
+   "x": 100.5,
+   "y": 220,
+   "rot": 300,
+   "flip": false,
+   "output": 3,
+   "group": ""
+  },
+  {
+   "id": "24v9x625",
+   "name": "L2",
+   "comp": "ypa9hpu7",
+   "x": 291,
+   "y": -109.956,
+   "rot": 300,
+   "flip": false,
+   "output": 3,
+   "group": ""
+  },
+  {
+   "id": "l3zrvnu3",
+   "name": "L3",
+   "comp": "ypa9hpu7",
+   "x": 481.5,
+   "y": -109.956,
+   "rot": 60,
+   "flip": false,
+   "output": 3,
+   "group": ""
+  },
+  {
+   "id": "ti0sv2q5",
+   "name": "L4",
+   "comp": "ypa9hpu7",
+   "x": 780,
+   "y": 50,
+   "rot": 0,
+   "flip": false,
+   "output": 3,
+   "group": ""
+  },
+  {
+   "id": "3webm58p",
+   "name": "L5",
+   "comp": "ypa9hpu7",
+   "x": -100,
+   "y": 220,
+   "rot": 240,
+   "flip": false,
+   "output": 2,
+   "group": ""
+  },
+  {
+   "id": "5vtwbq0d",
+   "name": "L6",
+   "comp": "ypa9hpu7",
+   "x": -290,
+   "y": -110,
+   "rot": 240,
+   "flip": false,
+   "output": 2,
+   "group": ""
+  },
+  {
+   "id": "29o50jfp",
+   "name": "L7",
+   "comp": "ypa9hpu7",
+   "x": -480.5,
+   "y": -110,
+   "rot": 120,
+   "flip": false,
+   "output": 2,
+   "group": ""
+  },
+  {
+   "id": "l20nr9zl",
+   "name": "L8",
+   "comp": "ypa9hpu7",
+   "x": -770,
+   "y": 50,
+   "rot": 180,
+   "flip": false,
+   "output": 2,
+   "group": ""
+  }
+ ]
+}

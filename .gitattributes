@@ -1,0 +1,4 @@
+# The Pico compares its files with the repo byte for byte, so line endings must
+# be the same everywhere.
+* text=auto eol=lf
+*.png binary

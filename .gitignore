@@ -1,0 +1,21 @@
+# Made on the Pico: passwords and personal settings. Never commit these.
+wifi.json
+mqtt.json
+settings.json
+!.vscode/settings.json
+crash.log
+ota/
+
+# Keys and secrets, in case one is ever dropped here
+.env
+SERVICE_ACCOUNT*.json
+*.pem
+*.key
+
+# Leftovers
+*.tmp
+__pycache__/
+layout.backup.json
+PixelLayoutMapper/data/exports/
+
+.vscode

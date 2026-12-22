@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NanoPixel - WiFi setup</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#111;color:#eee;margin:0 auto;padding:16px;max-width:480px}
+h1{font-size:1.4em;margin:.2em 0 .6em}
+section{background:#1e1e1e;border-radius:12px;padding:14px;margin:12px 0}
+label{display:block;margin:10px 0 4px;color:#aaa}
+input,select,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #444;background:#2a2a2a;color:#eee;box-sizing:border-box;width:100%}
+button{background:#2563eb;border:0;margin-top:14px;font-weight:600}
+button.sec{background:#3a3a3a}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#msg{padding:12px;border-radius:8px;display:none;margin-top:12px;line-height:1.4}
+.ok{background:#14532d}.err{background:#7f1d1d}.busy{background:#1e3a8a}
+a{color:#60a5fa}.hint{color:#888;font-size:.9em;line-height:1.4}
+</style></head><body>
+<h1>NanoPixel WiFi setup</h1>
+<section>
+  <label>Network</label>
+  <div class="row"><select id="sel"><option value="">Scanning…</option></select>
+  <button class="sec" id="rescan" style="flex:0 0 auto;width:auto;margin:0">↻</button></div>
+  <label>…or type the network name</label>
+  <input id="ssid" autocapitalize="none" autocorrect="off" placeholder="(only if it isn't listed)">
+  <label>Password</label>
+  <input id="pw" type="password" autocapitalize="none" autocorrect="off">
+  <label style="display:flex;gap:6px;align-items:center;color:#aaa"><input type="checkbox" id="show" style="width:auto"> show password</label>
+  <button id="save">Save &amp; connect</button>
+  <div id="msg"></div>
+</section>
+<section class="hint">
+  Your lights keep running while you set this up. You can also
+  <a href="/control">control the lights right now</a> from this setup network.<br><br>
+  Once connected, the setup network closes after a minute. Re-join your home WiFi and open
+  <b id="host">http://nanopixel.local</b> (or the address shown above).
+  If the WiFi ever disappears, this setup network comes back, and the lights
+  rejoin your WiFi by themselves as soon as it returns.
+</section>
+<script>
+const $=id=>document.getElementById(id);
+let submitted=false, timer=null;
+function msg(t,cls){const m=$('msg');m.style.display='block';m.className=cls;m.innerHTML=t}
+async function scan(refresh){
+  $('sel').innerHTML='<option value="">Scanning…</option>';
+  try{const r=await (await fetch('/api/scan'+(refresh?'?refresh=1':''))).json();
+    $('sel').innerHTML='<option value="">— choose —</option>'+r.networks.map(n=>{
+      const o=document.createElement('option');o.value=n;o.textContent=n;return o.outerHTML}).join('');
+  }catch(e){$('sel').innerHTML='<option value="">(scan failed - type it below)</option>'}
+}
+async function poll(){
+  let s;
+  try{s=await (await fetch('/api/wifi')).json()}catch(e){
+    if(submitted)msg('Lost contact with the lights. That usually means they joined your WiFi '+
+      '(the setup network can change channel). Re-join your home WiFi and open '+
+      '<b>http://nanopixel.local</b>.','busy');
+    return}
+  $('host').textContent='http://'+s.hostname+'.local';
+  if(s.state==='connected'){
+    msg('✅ Connected to <b>'+s.ssid+'</b>.<br>Address: <a href="http://'+s.ip+'/">http://'+s.ip+
+      '</a><br>or <b>http://'+s.hostname+'.local</b><br><br>Switch your phone back to <b>'+s.ssid+
+      '</b> and open one of those. This setup network will close in a minute.','ok');
+    clearInterval(timer);return}
+  if(!submitted){
+    if(s.ssid && s.error)msg('Saved network <b>'+s.ssid+'</b> isn\'t reachable right now ('+s.error+
+      '). The lights keep looking for it; or enter different details.','err');
+    return}
+  if(s.joining)msg('Connecting to <b>'+(s.ssid||'')+'</b>…','busy');
+  else if(s.error){msg('Could not connect: <b>'+s.error+'</b>. Check the name and password and try again.','err');submitted=false}
+}
+$('save').onclick=async()=>{
+  const ssid=$('ssid').value.trim()||$('sel').value;
+  if(!ssid){msg('Choose or type a network name.','err');return}
+  msg('Connecting to <b>'+ssid+'</b>…','busy');
+  try{await fetch('/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ssid:ssid,password:$('pw').value})});submitted=true}
+  catch(e){msg('Could not reach the lights. Are you still on the setup network?','err')}
+};
+$('show').onchange=e=>{$('pw').type=e.target.checked?'text':'password'};
+$('rescan').onclick=()=>scan(true);
+scan(false);poll();timer=setInterval(poll,1500);
+</script>
+</body></html>

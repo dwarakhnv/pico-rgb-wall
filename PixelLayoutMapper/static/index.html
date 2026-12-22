@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixelLayoutMapper</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header>
+  <b class="logo">PixelLayoutMapper</b>
+  <nav class="tabs">
+    <button data-tab="map">Map</button>
+    <button data-tab="comp">Components</button>
+  </nav>
+  <span id="mapctl">
+    <select id="mapSel" title="Open map"></select>
+    <button id="mapNew" title="New map">New</button>
+    <button id="mapRename">Rename</button>
+    <button id="mapDel" class="ghost" title="Delete this map">Delete</button>
+  </span>
+  <span class="grow"></span>
+  <span id="saved" class="muted"></span>
+  <label class="muted">Units <select id="unitSel">
+    <option value="mm">mm</option><option value="cm">cm</option>
+    <option value="m">m</option><option value="in">in</option></select></label>
+  <button id="undoBtn" title="Undo (Ctrl+Z)">↶</button>
+  <button id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+  <button id="exportBtn" class="pri">Export JSON</button>
+</header>
+<main>
+  <aside id="left"></aside>
+  <div id="stage">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="hud"></div>
+    <div id="tools"><button id="fitBtn" title="Fit to view (0)">Fit</button></div>
+  </div>
+  <aside id="right"></aside>
+</main>
+
+<div id="modal" hidden>
+  <div class="box">
+    <h2>Export pixel map</h2>
+    <div class="grid2">
+      <label>Coordinates
+        <select id="exUnit">
+          <option value="mm">millimetres (mm)</option>
+          <option value="cm" selected>centimetres (cm)</option>
+          <option value="m">metres (m)</option>
+          <option value="in">inches (in)</option>
+          <option value="grid">integer grid (lowest common denominator)</option>
+          <option value="norm">normalised 0 – 1</option>
+        </select></label>
+      <label id="exResL">Grid resolution (mm)
+        <input id="exRes" type="number" min="0.01" step="0.1" value="1"></label>
+      <label>Origin / axes
+        <select id="exOrigin">
+          <option value="tl">top-left, y down (screen)</option>
+          <option value="bl">bottom-left, y up (math)</option>
+          <option value="c">centre, y down</option>
+          <option value="cu">centre, y up</option>
+        </select></label>
+      <label>Decimals <input id="exDec" type="number" min="0" max="6" value="2"></label>
+      <label class="chk"><input type="checkbox" id="exFlat"> also include one flat "pixels" list (index = LED number)</label>
+      <label class="chk"><input type="checkbox" id="exOutline" checked> include each piece's outline ("path")</label>
+    </div>
+    <p id="exSummary" class="muted"></p>
+    <p id="exWarn" class="warn"></p>
+    <textarea id="exText" readonly spellcheck="false"></textarea>
+    <div class="row end">
+      <button id="exClose" class="ghost">Close</button>
+      <button id="exCopy">Copy</button>
+      <button id="exSave">Save to data/exports</button>
+      <button id="exFw" title="Writes layout.json in the NanoPixel firmware folder (old one kept as layout.backup.json)">Send to NanoPixel layout.json</button>
+      <button id="exDl" class="pri">Download</button>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body></html>
