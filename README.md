@@ -34,6 +34,11 @@ Timings, the AP name and the password are in `config.py`.
   on its own still works, and the combined box then shows "Different patterns".
 - **Favourites** (up to 20) save both patterns, the speed and the colours under a
   name. Brightness is left alone. *Update* replaces a favourite with the current look.
+- **Cycle mode** switches between a list of patterns and favourites, every X minutes
+  or hours, with a slow fade. Edit the list on the page. Plain patterns use your
+  current colours and speed; favourites use their own. Anything you pick by hand
+  stays for one full turn, then the cycle carries on. It waits during night mode and
+  while the lights are off.
 - **Night mode** swaps in its own look (or lights off) between two times.
   Changes made while it's active are temporary: when it ends, the normal look
   comes back. The **Night mode** button turns it on or off by hand, until the
@@ -41,7 +46,7 @@ Timings, the AP name and the password are in `config.py`.
   working once the Pico is on WiFi.
 - **Home Assistant** (optional): fill in the MQTT broker on the control page. See
   `../HomeAssistant_Docker/README.md`. The lights then appear in Home Assistant as a
-  light, pattern selects, speed, a night-mode switch, and a scene per favourite.
+  light, pattern selects, speed, night-mode and cycle-mode switches, the cycle interval, and a scene per favourite.
 - **Start-up:** a rainbow sweeps in from the left, then fades to the saved look.
   Once per boot. **Turning off** goes dark from right to left. Timings are
   `INTRO_*` and `OFF_SWEEP_MS` in `config.py`.
@@ -51,10 +56,11 @@ Timings, the AP name and the password are in `config.py`.
 The files of this folder are the top level of a **public** GitHub repo, named in
 `config.py` (`GITHUB_REPO = "user/repo"`). To update: push to `main`, then press
 **Check for updates** → **Update now** on the web page, or **Install** in Home
-Assistant. Nothing updates by itself.
+Assistant. The Pico never checks or updates by itself, so Home Assistant only shows
+an update after you pressed **Check for updates**.
 
-- The Pico compares every program file with the repo by checksum and downloads only
-  what differs. It checks each download before touching anything.
+- A check downloads the repo as one compressed file (about 90 KB) and compares every
+  program file by checksum. **Update now** installs only what differs, from that file.
 - `boot.py` swaps the files in at the restart. The new version must run without
   errors and be on WiFi for 30 seconds within 3 minutes. If it doesn't manage that in
   two starts, the old version is put back.
@@ -92,6 +98,7 @@ Assistant. Nothing updates by itself.
 `{"pattern":"fire"}` sets both layers,
 `POST /api/favorites {"action":"add","name":"Movie"}` / `{"action":"apply|update|delete","id":1}` / `{"action":"rename","id":1,"name":"..."}`,
 `POST /api/night {"enabled":true,"start":"22:00","end":"07:00","brightness":10,...}` / `{"active":true}` (the button),
+`POST /api/cycle {"enabled":true,"minutes":30,"items":["aurora",1]}` (a number is a favourite's id) / `{"next":true}`,
 `GET /api/timezones`, `POST /api/homeassistant {"host","port","user","password"}`,
 `POST /api/test {"mode":"piece","piece":"T3"}` / `{"mode":"walk"}` / `{"mode":"outputs"}` / `{}`,
 `POST /api/update {"action":"check|install"}`, `GET|POST /api/wifi`, `GET /api/scan`, `POST /api/forget`, `POST /api/reboot`.

@@ -1,11 +1,16 @@
 # ota.py - updates this Pico from its public GitHub repo. (Same file in every
 # light project; the repo name is in config.py.)
 #
-# check()    asks GitHub for the newest commit and compares every file with the
-#            one on the Pico, using Git's own checksums. So it is always right,
-#            also after uploading over USB, and there is no version file to
-#            maintain: pushing to the branch is all it takes.
-# install()  downloads the files that differ to ota/new, checks each one, and
+# Nothing here runs by itself: GitHub is only contacted when someone presses
+# "Check for updates" (web page) or "Install" (web page, Home Assistant).
+#
+# check()    downloads the newest commit as one compressed file (about 90 KB) to
+#            ota/repo.tgz and compares every file in it with the one on the Pico.
+#            So it is always right, also after uploading over USB, and there is
+#            no version file to maintain: pushing to the branch is all it takes.
+#            (GitHub's API would be smaller, but allows only 60 requests an hour
+#            for everything that shares your internet address.)
+# install()  unpacks the files that differ to ota/new, checks each one, and
 #            restarts. boot.py then swaps them in, and puts the old ones back if
 #            the new version doesn't call confirm() in time.
 #
@@ -17,13 +22,15 @@ import binascii
 import hashlib
 import json
 import os
+import time
 import boot
 import config
 import timekeeping
 
-API = "api.github.com"
-RAW = "raw.githubusercontent.com"
-CHECK_EVERY_S = 24 * 3600
+ARCHIVE = "codeload.github.com"
+SITE = "github.com"
+PACK = "ota/repo.tgz"
+MAX_PACK = 1000000          # bytes
 TIMEOUT_S = 20
 
 # Never updated: the safety net itself, and files made on the Pico.
@@ -150,7 +157,7 @@ class Https:
         if self.w is None:
             await self.open()
         self.w.write(("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: pico-light\r\n"
-                      "Accept: application/vnd.github+json, */*\r\n"
+                      "Accept: */*\r\n"
                       "Accept-Encoding: identity\r\n\r\n" % (path, self.host)).encode())
         await asyncio.wait_for(self.w.drain(), TIMEOUT_S)
         status = int((await self._line()).split(b" ")[1])
@@ -168,7 +175,7 @@ class Https:
         if status == 404:
             raise OtaError("not found on GitHub: check the repo name and that it is public")
         if status in (403, 429):
-            raise OtaError("GitHub says: too many checks, try again in an hour")
+            raise OtaError("GitHub is refusing downloads right now, try again later")
         if status != 200:
             raise OtaError("GitHub answered with error %d" % status)
         if chunked:
@@ -185,10 +192,69 @@ class Https:
         if close:
             await self.close()
 
-    async def json(self, path):
-        parts = []
-        await self.get(path, parts.append)
-        return json.loads(b"".join(parts).decode())
+
+# ---------------------------------------------------------------- archive
+def _gunzip(f):
+    try:
+        import deflate
+        return deflate.DeflateIO(f, deflate.GZIP)
+    except ImportError:                 # desktop Python (tests)
+        import gzip
+        return gzip.GzipFile(fileobj=f)
+
+
+class Pack:
+    """Reads ota/repo.tgz, file by file, in small steps."""
+
+    def __init__(self):
+        self.commit = ""
+        self.time = 0
+
+    async def walk(self, on_file):
+        """on_file(path, size) returns a sink(bytes) for files it wants, or None.
+        sink(None) means the file is complete."""
+        with open(PACK, "rb") as f:
+            z = _gunzip(f)
+            while True:
+                head = await self._exactly(z, 512)
+                if not head[0]:
+                    return                      # the end marker
+                name = head[:100].split(b"\x00")[0].decode()
+                folder = head[345:500].split(b"\x00")[0].decode()
+                if folder:
+                    name = folder + "/" + name
+                size = int(head[124:135].decode(), 8)
+                kind = head[156:157]
+                sink = None
+                if kind == b"g":                # git stores the commit here
+                    info = await self._exactly(z, size)
+                    at = info.find(b"comment=")
+                    self.commit = info[at + 8:at + 48].decode() if at >= 0 else ""
+                    await self._exactly(z, -size % 512)
+                    continue
+                if kind in (b"0", b"\x00"):
+                    self.time = int(head[136:147].decode(), 8)
+                    sink = on_file(name[name.find("/") + 1:], size)
+                left = size
+                while left:
+                    data = await self._exactly(z, min(left, 1024))
+                    left -= len(data)
+                    if sink:
+                        sink(data)
+                if sink:
+                    sink(None)
+                await self._exactly(z, -size % 512)
+
+    @staticmethod
+    async def _exactly(z, n):
+        data = b""
+        while len(data) < n:
+            more = z.read(n - len(data))
+            if not more:
+                raise OtaError("the download is damaged")
+            data += more
+        await asyncio.sleep(0)                  # let the lights carry on
+        return data
 
 
 # ---------------------------------------------------------------- updater
@@ -198,7 +264,7 @@ class Updater:
         self.branch = getattr(config, "GITHUB_BRANCH", "main")
         self.is_online = is_online
         self.before_restart = before_restart    # e.g. save pending settings
-        self.busy = ""              # "" | "checking" | "downloading" | "restarting"
+        self.busy = ""              # "" | "checking" | "installing" | "restarting"
         self.percent = 0
         self.error = ""
         self.latest = None          # {"commit", "message", "date"}
@@ -247,7 +313,9 @@ class Updater:
                 raise OtaError("still waiting for the time from the internet")
             if self.trial:
                 raise OtaError("still trying out the last update, wait a few minutes")
-            await self._check()
+            # Install exactly what the last check showed, without a new download.
+            if action != "install" or not self._todo or not _exists(PACK):
+                await self._check()
             if action == "install" and self.changed:
                 await self._install()
         except asyncio.TimeoutError:
@@ -262,29 +330,80 @@ class Updater:
 
     async def _check(self):
         self.busy = "checking"
-        c = Https(API)
-        try:
-            base = "/repos/%s/git/" % self.repo
-            head = (await c.json(base + "ref/heads/" + self.branch))["object"]["sha"]
-            info = await c.json(base + "commits/" + head)
-            tree = await c.json(base + "trees/%s?recursive=1" % info["tree"]["sha"])
-        finally:
-            await c.close()
-        files = [(t["path"], t["sha"], t.get("size", 0)) for t in tree["tree"]
-                 if t["type"] == "blob" and wanted(t["path"])]
-        del tree
-        if not any(f[0] == "main.py" for f in files):
+        self._todo = []
+        self.changed = None
+        boot._mkdirs(PACK)
+        await self._download()
+        files = []
+
+        def on_file(path, size):
+            if not wanted(path):
+                return None
+            h = hashlib.sha1(("blob %d\x00" % size).encode())
+
+            def sink(data):
+                if data is None:
+                    files.append((path, _hex(h), size))
+                else:
+                    h.update(data)
+            return sink
+
+        pack = Pack()
+        await pack.walk(on_file)
+        if not pack.commit or not any(f[0] == "main.py" for f in files):
             raise OtaError("main.py is missing from the repo's top folder")
         todo = []
-        for path, sha, size in files:
-            if await _git_sha(path) != sha:
-                todo.append((path, sha, size))
-        self.latest = {"commit": head, "message": info["message"][:200],
-                       "date": info["committer"]["date"][:10]}
+        for f in files:
+            if await _git_sha(f[0]) != f[1]:
+                todo.append(f)
+        t = time.gmtime(pack.time - timekeeping._EPOCH_OFFSET)
+        self.latest = {"commit": pack.commit, "date": "%04d-%02d-%02d" % tuple(t[:3]),
+                       "message": await self._message(pack.commit) if todo else ""}
         self._todo = todo
-        self.changed = [t[0] for t in todo]
-        if not todo and (not self.installed or self.installed["commit"] != head):
-            self._set_installed(self.latest)    # e.g. uploaded by USB, or only docs changed
+        self.changed = [f[0] for f in todo]
+        if not todo:
+            os.remove(PACK)
+            if not self.installed or self.installed["commit"] != pack.commit:
+                self._set_installed(self.latest)    # uploaded by USB, or only docs changed
+
+    async def _download(self):
+        got = [0]
+        c = Https(ARCHIVE)
+        try:
+            with open(PACK, "wb") as f:
+                def sink(data):
+                    got[0] += len(data)
+                    if got[0] > MAX_PACK:
+                        raise OtaError("the repo is too big for the Pico")
+                    f.write(data)
+                await c.get("/%s/tar.gz/refs/heads/%s" % (self.repo, self.branch), sink)
+        finally:
+            await c.close()
+
+    async def _message(self, commit):
+        """First line of the commit message. Only for show, so never an error."""
+        text = [b""]
+
+        def sink(data):
+            text[0] += data
+            if len(text[0]) > 2000:
+                raise OtaError("enough")        # the rest is the whole change
+
+        c = Https(SITE)
+        try:
+            await c.get("/%s/commit/%s.patch" % (self.repo, commit), sink)
+        except Exception:
+            pass
+        await c.close()
+        try:
+            t = text[0].split(b"\nSubject: ", 1)[1].split(b"\n\n")[0].decode()
+            t = t.split("\n---")[0].replace("\n ", " ")
+            t = (t.split("] ", 1)[1] if t.startswith("[PATCH") else t)[:200]
+            if not t.startswith("=?"):          # accents etc. arrive encoded
+                return t
+        except Exception:
+            pass
+        return "build " + commit[:7]
 
     def _set_installed(self, c):
         self.installed = c
@@ -292,7 +411,7 @@ class Updater:
         _write(INSTALLED, c)
 
     async def _install(self):
-        self.busy = "downloading"
+        self.busy = "installing"
         self.percent = 0
         for d in ("ota/new/", "ota/old/"):
             boot._mkdirs(d)
@@ -304,25 +423,41 @@ class Updater:
                 raise OtaError("not enough free space on the Pico")
         except AttributeError:
             pass                        # desktop Windows
+        todo = {t[0]: t[1] for t in self._todo}
         got = [0]
-        c = Https(RAW)
+        bad = list(todo)
+        opened = []
+
+        def on_file(path, size):
+            if path not in todo:
+                return None
+            h = hashlib.sha1(("blob %d\x00" % size).encode())
+            f = open("ota/new/" + boot._flat(path), "wb")
+            opened.append(f)
+
+            def sink(data):
+                if data is None:
+                    f.close()
+                    if _hex(h) == todo[path]:
+                        bad.remove(path)
+                else:
+                    f.write(data)
+                    h.update(data)
+                    got[0] += len(data)
+                    self.percent = min(99, got[0] * 100 // total)
+            return sink
+
         try:
-            for path, sha, size in self._todo:
-                h = hashlib.sha1(("blob %d\x00" % size).encode())
-                with open("ota/new/" + boot._flat(path), "wb") as f:
-                    def sink(data):
-                        f.write(data)
-                        h.update(data)
-                        got[0] += len(data)
-                        self.percent = min(99, got[0] * 100 // total)
-                    await c.get("/%s/%s/%s" % (self.repo, self.latest["commit"], path), sink)
-                if _hex(h) != sha:
-                    raise OtaError("%s arrived damaged, nothing was changed" % path)
+            await Pack().walk(on_file)
+            if bad:
+                raise OtaError("%s arrived damaged, nothing was changed" % bad[0])
         except Exception:
+            for f in opened:
+                f.close()
             _clear("ota/new")
+            self._todo = []                     # download it again next time
             raise
-        finally:
-            await c.close()
+        os.remove(PACK)
         self.busy = "restarting"
         self.percent = 100
         if self.before_restart:
@@ -352,18 +487,11 @@ class Updater:
         print("[ota] update confirmed:", self.installed_name())
 
     async def run(self, healthy):
-        """Background task. healthy() must be true for 30 s in a row before a
-        new version is kept; then GitHub is checked once a day."""
+        """Background task after an update: healthy() must be true for 30 s in a
+        row before the new version is kept. Never contacts GitHub."""
         good = 0
         while self.trial:
             await asyncio.sleep(5)
             good = good + 5 if healthy() and self.is_online() else 0
             if good >= 30:
                 self.confirm()
-        await asyncio.sleep(60)
-        while True:
-            if self.repo and self.is_online():
-                self.start("check")
-                await asyncio.sleep(CHECK_EVERY_S)
-            else:
-                await asyncio.sleep(300)

@@ -375,7 +375,7 @@ class HaLink:
 
     def _update_state(self):
         u = self.updater
-        busy = u.busy in ("downloading", "restarting")
+        busy = u.busy in ("installing", "restarting")
         d = {"installed_version": u.installed_name(), "latest_version": u.latest_name(),
              "title": self.NAME, "in_progress": busy,
              "update_percentage": u.percent if busy else None}

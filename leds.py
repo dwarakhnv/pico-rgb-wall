@@ -175,6 +175,7 @@ class _Output:
 
 EASE_MS = 60            # how long one LED takes to follow a sudden change
 SCALE_MS = 250          # same for the overall brightness
+SOFT_EASE_MS = 1200     # ... and after soften(), for a slow cross-fade
 RELEASE_MS = 1500       # how slowly the power limiter lets go again
 
 
@@ -190,7 +191,12 @@ class Strips:
         self._state = array("H", [0] * (3 * self.n))    # what is shown, 8.8 fixed point
         self._last = bytearray(3 * self.n)      # the level each LED has now
         self._p = array("i", [0] * 7)
+        self._ease = EASE_MS
         self.smooth = fast is not None
+
+    def soften(self):
+        """Fade slowly into whatever is shown next, instead of quickly."""
+        self._ease = SOFT_EASE_MS
 
     def clear_frame(self):
         self.frame[:] = self._zero
@@ -201,6 +207,8 @@ class Strips:
         self._scale += (scale - self._scale) * dt / (SCALE_MS + dt)
         if abs(scale - self._scale) < 1:
             self._scale = scale
+        self._ease += (EASE_MS - self._ease) * dt / (SOFT_EASE_MS + dt)
+        ease = int(self._ease)
         p = self._p
         mv = memoryview(self.frame)
         for o in self.outputs:
@@ -209,7 +217,7 @@ class Strips:
             p[0] = o.start * 3
             p[1] = (o.start + o.count) * 3
             if self.smooth:
-                p[2] = dt * 256 // (EASE_MS + dt)
+                p[2] = max(1, dt * 256 // (ease + dt))
                 total = fast.ease(self.frame, self._state, p) >> 8
             else:
                 total = sum(mv[p[0]:p[1]])

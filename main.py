@@ -86,6 +86,7 @@ async def render_loop(app):
         try:
             app.tick_status()
             app.tick_night()
+            app.tick_cycle()
             app.engine.render()
             app.save_if_due()
         except Exception as e:      # a pattern bug must never kill the show

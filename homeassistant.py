@@ -3,7 +3,8 @@
 #
 #   light    on/off, brightness, colour 1, patterns as "effects"
 #   selects  Pattern (both layers), Triangles, Lines
-#   number   Speed         switch  Night mode      update  Firmware
+#   numbers  Speed, Cycle interval (minutes)
+#   switches Night mode, Cycle mode                update  Firmware
 #   scenes   one per favourite
 
 import json
@@ -33,7 +34,11 @@ class HomeAssistant(HaLink):
 
     def look(self):
         d = self.app.look()
-        return [d[k] for k in self.app.LOOK_KEYS] + [self.app.live is not None]
+        return [d[k] for k in self.app.LOOK_KEYS] + [self.app.live is not None] + self._cycle()
+
+    def _cycle(self):
+        c = self.app.settings["cycle"]
+        return [c["enabled"], c["minutes"]]
 
     def values(self):
         s = self.app.look_dict()
@@ -49,7 +54,9 @@ class HomeAssistant(HaLink):
                 "tri": NAME[tri],
                 "line": NAME[line],
                 "speed": s["speed"],
-                "night": "ON" if self.app.live is not None else "OFF"}
+                "night": "ON" if self.app.live is not None else "OFF",
+                "cycle": "ON" if self._cycle()[0] else "OFF",
+                "cycle_minutes": self._cycle()[1]}
 
     def entities(self):
         yield "light", "light", {
@@ -66,6 +73,10 @@ class HomeAssistant(HaLink):
         yield "number", "speed", {"name": "Speed", "min": 1, "max": 10, "step": 1,
                                   "icon": "mdi:speedometer"}
         yield "switch", "night", {"name": "Night mode", "icon": "mdi:weather-night"}
+        yield "switch", "cycle", {"name": "Cycle mode", "icon": "mdi:autorenew"}
+        yield "number", "cycle_minutes", {
+            "name": "Cycle interval", "min": 1, "max": 1440, "step": 1, "mode": "box",
+            "unit_of_measurement": "min", "icon": "mdi:timer-sync-outline"}
 
     def extras_version(self):
         return self.app.fav_ver + 1
@@ -114,6 +125,12 @@ class HomeAssistant(HaLink):
             app.update({"speed": int(float(payload))})
         elif what == "night":
             app.set_night({"active": payload == "ON"})
+        elif what == "cycle":
+            err = app.set_cycle({"enabled": payload == "ON"})
+            if err:
+                print("[ha] cycle:", err)
+        elif what == "cycle_minutes":
+            app.set_cycle({"minutes": payload})
         elif what == "favorite":
             if app.favorite({"action": "apply", "id": int(payload)}) is None:
                 app.update({"on": True})

@@ -29,6 +29,17 @@ DEFAULTS = {
         "color1": "#ff3c00",
         "color2": "#200000",
     },
+    # Cycle mode: shows the items in turn, a new one every "minutes". An item is
+    # a pattern name or the id of a favourite. The speed and colours here are
+    # the user's own, for the plain patterns (favourites bring theirs along).
+    "cycle": {
+        "enabled": False,
+        "minutes": 30,
+        "items": ["rainbow", "aurora", "wave", "plasma", "ripple"],
+        "speed": 5,
+        "color1": "#ff3c00",
+        "color2": "#0050ff",
+    },
 }
 
 
@@ -56,16 +67,18 @@ def _write_json(path, data):
 
 def load():
     s = dict(DEFAULTS)
-    s["night"] = dict(DEFAULTS["night"])
+    for k in ("night", "cycle"):
+        s[k] = dict(DEFAULTS[k])
+    s["cycle"]["items"] = list(DEFAULTS["cycle"]["items"])
     s["favorites"] = []
     saved = _read_json(SETTINGS_FILE)
     if isinstance(saved, dict):
         for k in DEFAULTS:
             if k in saved and isinstance(saved[k], type(DEFAULTS[k])):
-                if k == "night":
-                    for nk in s["night"]:
-                        if nk in saved["night"]:
-                            s["night"][nk] = saved["night"][nk]
+                if k in ("night", "cycle"):
+                    for nk in s[k]:
+                        if nk in saved[k] and isinstance(saved[k][nk], type(s[k][nk])):
+                            s[k][nk] = saved[k][nk]
                 else:
                     s[k] = saved[k]
     return s

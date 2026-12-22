@@ -14,7 +14,7 @@ button:disabled{opacity:.45}button.on{background:#16a34a}button.night{background
 input[type=time],input[type=text],input[type=password],input[type=number]{font-size:16px;width:100%;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #444;background:#2a2a2a;color:#eee}
 .chk{display:flex;gap:8px;align-items:center;color:#eee}.chk input{width:20px;height:20px}
 .fav{display:flex;gap:6px;margin:6px 0}.fav button{width:auto}.fav .go{flex:1;text-align:left;overflow-wrap:anywhere}
-.fav .go.cur{background:#16a34a}
+.fav .it{flex:1;align-self:center;overflow-wrap:anywhere}.fav .go.cur{background:#16a34a}
 #nb{background:#312e81;padding:10px;border-radius:8px;display:none;font-size:.9em;line-height:1.4}button.pri{background:#2563eb}button.warn{background:#991b1b}
 input[type=color]{width:100%;height:42px;border:0;background:none;padding:0}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
@@ -32,7 +32,7 @@ input[type=color]{width:100%;height:42px;border:0;background:none;padding:0}
 <div id="err"></div>
 
 <section>
-  <div class="row"><button id="power">Power</button><button id="nightbtn">Night mode</button></div>
+  <div class="row"><button id="power">Power</button><button id="nightbtn">Night mode</button><button id="cycbtn">Cycle</button></div>
   <p id="nb"></p>
   <label>Brightness <span id="bv"></span></label><input type="range" id="brightness" min="1" max="100">
   <label>Speed <span id="sv"></span></label><input type="range" id="speed" min="1" max="10">
@@ -57,6 +57,24 @@ input[type=color]{width:100%;height:42px;border:0;background:none;padding:0}
     <div><label>Colour 1</label><input type="color" id="color1"></div>
     <div><label>Colour 2</label><input type="color" id="color2"></div>
   </div>
+</section>
+
+<section>
+  <h2>Cycle mode</h2>
+  <label class="chk"><input type="checkbox" id="c_on"> Switch between these looks automatically</label>
+  <div class="row">
+    <div><label>Change every</label><input type="number" id="c_n" min="1" max="1440" inputmode="numeric"></div>
+    <div><label>&nbsp;</label><select id="c_u" aria-label="Unit"><option value="1">minutes</option><option value="60">hours</option></select></div>
+  </div>
+  <label>Shown in this order</label>
+  <div id="c_list"></div>
+  <select id="c_add" aria-label="Add to the list"></select>
+  <p></p>
+  <button id="c_next">Next one now</button>
+  <p class="hint" id="c_msg"></p>
+  <p class="hint">Patterns use your current colours and speed. Favourites use their own.
+  You can still pick anything by hand: it stays for one full turn, then the cycle carries on.
+  The cycle waits during night mode and while the lights are off.</p>
 </section>
 
 <section>
@@ -169,8 +187,45 @@ function paint(){
   $('n_bv').textContent=N.brightness+'%';$('n_sv').textContent=N.speed;
   put('tz',npend.tz||ST.tz);
   $('ntime').textContent=ST.time?('The lights think it is '+ST.time+'.'):'Waiting for the time from the internet. The schedule starts once it has it.';
-  paintFavs();
+  paintFavs();paintCycle();
 }
+let cycKey='',cycErr='';
+const cname=i=>typeof i==='number'?'★ '+(ST.favorites.find(f=>f.id===i)||{}).name:(ST.patterns.find(p=>p[0]===i)||[i,i])[1];
+function paintCycle(){
+  const c=ST.cycle;if(!c)return;
+  $('cycbtn').textContent=c.enabled?'Cycle: on':'Cycle: off';$('cycbtn').className=c.enabled?'on':'';
+  $('c_on').checked=c.enabled;$('c_next').disabled=!c.enabled||!!c.paused;
+  if(document.activeElement!==$('c_n')&&document.activeElement!==$('c_u')){
+    const h=c.minutes%60===0;$('c_u').value=h?60:1;$('c_n').value=h?c.minutes/60:c.minutes}
+  const m=Math.ceil(c.left_s/60);
+  $('c_msg').textContent=cycErr||(!c.enabled?'Off.':c.paused==='night'?'Waiting until night mode ends.':c.paused==='off'?'Waiting until the lights are on.':
+    c.paused==='test'?'Waiting until the wiring test ends.':'Next change in about '+(m>=120?Math.round(m/60)+' hours':m+(m===1?' minute.':' minutes'))+(m===1?'':'.'));
+  const key=JSON.stringify([c.items,ST.favorites]);if(key===cycKey)return;cycKey=key;
+  const box=$('c_list');box.textContent='';
+  c.items.forEach((it,i)=>{
+    const row=document.createElement('div');row.className='fav';
+    const t=document.createElement('div');t.className='it';t.textContent=cname(it);row.appendChild(t);
+    const b=(s,label,fn,dis,k)=>{const e=document.createElement('button');e.textContent=s;e.setAttribute('aria-label',label+' '+cname(it));e.disabled=dis;if(k)e.className=k;e.onclick=fn;row.appendChild(e)};
+    const mv=d=>()=>{const a=[...ST.cycle.items];[a[i],a[i+d]]=[a[i+d],a[i]];cyc({items:a})};
+    b('↑','Move up',mv(-1),i===0);b('↓','Move down',mv(1),i===c.items.length-1);
+    b('✕','Remove',()=>cyc({items:ST.cycle.items.filter((_,j)=>j!==i)}),false,'warn');
+    box.appendChild(row)});
+  if(!c.items.length)box.textContent='Nothing yet.';
+  const sel=$('c_add');sel.textContent='';
+  const o=(v,t,p)=>{const e=document.createElement('option');e.value=v;e.textContent=t;p.appendChild(e);return e};
+  o('','+ Add a pattern or favourite…',sel);
+  for(const [label,list] of [['Favourites',ST.favorites.map(f=>f.id)],['Patterns',ST.patterns.map(p=>p[0]).filter(k=>k!=='off')]]){
+    const g=document.createElement('optgroup');g.label=label;
+    list.filter(i=>!c.items.includes(i)).forEach(i=>o(JSON.stringify(i),cname(i),g));
+    if(g.children.length)sel.appendChild(g)}
+}
+async function cyc(o){
+  clearTimeout(tmr);if(Object.keys(pend).length)await sendSet();
+  busy++;cycErr='';
+  try{const r=await post('/api/cycle',o),j=await r.json();
+    if(r.ok){ST=j;S=j.settings;N=j.night.config}else cycErr=j.error+'.'}
+  catch(e){cycErr='Could not reach the lights.'}
+  busy--;paint()}
 let favKey='';
 function paintFavs(){
   const key=JSON.stringify([ST.favorites,S]);if(key===favKey)return;favKey=key;
@@ -217,8 +272,8 @@ function paintUp(u){
   if(!u)return;
   const n=u.changed?u.changed.length:0;let t='Installed: '+u.installed_name+(u.installed?' ('+u.installed.date+')':'')+'. ';
   if(!u.repo)t+='No GitHub repo set in config.py yet.';
-  else if(u.busy==='checking')t+='Checking GitHub…';
-  else if(u.busy==='downloading')t+='Downloading… '+u.percent+'%';
+  else if(u.busy==='checking')t+='Downloading from GitHub and comparing…';
+  else if(u.busy==='installing')t+='Installing… '+u.percent+'%';
   else if(u.busy==='restarting')t+='Restarting with the new version. This page comes back by itself.';
   else if(u.error)t+='Update check failed: '+u.error+'.';
   else if(u.trial)t+='Trying out the new version. It is kept once it has run well for half a minute.';
@@ -277,6 +332,11 @@ for(const k of ['enabled','on'])$('n_'+k).onchange=e=>setN({[k]:e.target.checked
 for(const k of ['start','end'])$('n_'+k).onchange=e=>{if(e.target.value)setN({[k]:e.target.value})};
 $('tz').onchange=e=>setN({tz:e.target.value});
 $('favadd').onclick=async()=>{if(await fav({action:'add',name:$('favname').value}))$('favname').value=''};
+$('cycbtn').onclick=()=>{if(ST)cyc({enabled:!ST.cycle.enabled})};
+$('c_on').onchange=e=>cyc({enabled:e.target.checked});
+for(const k of ['c_n','c_u'])$(k).onchange=()=>{const n=Math.round(+$('c_n').value);if(n>0)cyc({minutes:Math.min(1440,n*$('c_u').value)})};
+$('c_add').onchange=e=>{if(e.target.value)cyc({items:[...ST.cycle.items,JSON.parse(e.target.value)]})};
+$('c_next').onclick=()=>cyc({next:true});
 const upd=a=>post('/api/update',{action:a}).then(()=>setTimeout(refresh,300));
 $('upcheck').onclick=()=>upd('check');
 $('upgo').onclick=()=>{if(confirm('Install the update? The lights go dark for a few seconds.'))upd('install')};

@@ -148,6 +148,12 @@ class WebServer:
         elif ep == "night" and method == "POST" and isinstance(body, dict):
             app.set_night(body)
             await self._json(w, app.state())
+        elif ep == "cycle" and method == "POST" and isinstance(body, dict):
+            err = app.set_cycle(body)
+            if err:
+                await self._json(w, {"error": err}, "400 Bad Request")
+            else:
+                await self._json(w, app.state())
         elif ep == "homeassistant" and method == "POST" and isinstance(body, dict) and app.ha:
             err = app.ha.configure(body)
             if err:
