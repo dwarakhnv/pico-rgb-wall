@@ -244,6 +244,12 @@ class WifiManager:
         if prev != SETUP:
             self.state = CONNECTING
         self.ssid = ssid
+        if self.ap_on:
+            # The chip's network stack sends internet traffic through whichever
+            # interface was switched on last. If that is the setup network, the
+            # web page works but the internet doesn't (no time, no updates). So
+            # switch the station side on again, to make it the last one.
+            self._reset_radio()
         sta = self.sta
         sta.active(True)
         try:

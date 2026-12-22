@@ -22,6 +22,8 @@ _EPOCH_OFFSET = 946684800 if time.gmtime(0)[0] == 2000 else 0
 
 synced = False          # True once NTP has succeeded at least once
 last_sync_utc = 0
+last_error = ""         # why the last sync failed
+BACKUP_HOSTS = ("time.cloudflare.com", "time.google.com")
 
 
 def utc_now():
@@ -91,7 +93,7 @@ async def resolve(host, timeout_ms=3000):
                 pass
             now = ticks_ms()
             if ticks_diff(now, t0) > timeout_ms:
-                raise OSError("no answer from DNS")
+                raise OSError("no answer from the DNS server " + server)
             if ticks_diff(now, last) > 1000:
                 last = now
                 s.send(q)
@@ -113,7 +115,7 @@ async def resolve(host, timeout_ms=3000):
 async def sync_ntp(host, timeout_ms=3000):
     """Set the Pico's clock to UTC from NTP. Returns True on success. Waits
     for the reply without blocking, so the light show doesn't stutter."""
-    global synced, last_sync_utc, _us_base
+    global synced, last_sync_utc, last_error, _us_base
     import asyncio
     import socket
     import struct
@@ -132,7 +134,7 @@ async def sync_ntp(host, timeout_ms=3000):
                 break
             except OSError:
                 if ticks_diff(ticks_ms(), t0) > timeout_ms:
-                    raise OSError("no reply")
+                    raise OSError("no reply from the time server")
                 await asyncio.sleep_ms(20)
         secs = struct.unpack("!I", msg[40:44])[0] if len(msg) == 48 else 0
         if not secs or msg[1] == 0:         # stratum 0 = server refusing us
@@ -152,11 +154,20 @@ async def sync_ntp(host, timeout_ms=3000):
         last_sync_utc = unix
         return True
     except Exception as e:      # network down, DNS failure, timeout ...
-        print("NTP sync failed:", e)
+        last_error = "%s: %s" % (host, e)
+        print("NTP sync failed:", last_error)
         return False
     finally:
         if s:
             s.close()
+
+
+async def sync_now(host):
+    """Try every time server once, for something that can't wait."""
+    for h in (host,) + BACKUP_HOSTS:
+        if await sync_ntp(h):
+            return True
+    return False
 
 
 async def run(is_online, host, resync_s):
@@ -168,7 +179,8 @@ async def run(is_online, host, resync_s):
             await asyncio.sleep(2)
             continue
         first = not synced
-        if await sync_ntp(host):
+        hosts = (host,) + BACKUP_HOSTS
+        if await sync_ntp(hosts[fails % len(hosts)]):
             if first:
                 print("[time] synced")
             fails = 0

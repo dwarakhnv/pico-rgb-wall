@@ -325,8 +325,9 @@ class Updater:
                 raise OtaError("no GitHub repo set in config.py")
             if not self.is_online():
                 raise OtaError("not on WiFi")
-            if not timekeeping.synced:      # certificates have dates
-                raise OtaError("still waiting for the time from the internet")
+            # Certificates have dates, so the time comes first.
+            if not timekeeping.synced and not await timekeeping.sync_now(config.NTP_HOST):
+                raise OtaError("no time from the internet (%s)" % timekeeping.last_error)
             if self.trial:
                 raise OtaError("still trying out the last update, wait a few minutes")
             # Install exactly what the last check showed, without a new download.
