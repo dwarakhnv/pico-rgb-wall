@@ -35,6 +35,9 @@ INTRO_FADE_MS = 1200
 OFF_SWEEP_MS = 1500
 
 # ---------------------------------------------------------------- network
+# The standard name. Give each Pico its own on its web page ("Name"), not here:
+# an update would put this back.
+DEVICE_NAME = "NanoPixel"        # in Home Assistant
 HOSTNAME = "nanopixel"           # http://nanopixel.local once on your WiFi
 AP_SSID = "NanoPixel-Setup"      # network broadcast when WiFi isn't available
 AP_PASSWORD = "nanopixel"        # >= 8 chars, or "" for an open network

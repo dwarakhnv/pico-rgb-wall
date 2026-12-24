@@ -9,6 +9,7 @@ import asyncio
 import json
 import os
 import machine
+import naming
 import timekeeping
 import wifi_manager
 
@@ -91,7 +92,8 @@ class WebServer:
                 peer = w.get_extra_info("peername")[0]
             except Exception:
                 peer = ""
-            portal = peer.startswith(PORTAL_PREFIX)
+            # On the setup network? (only while that network is on: home networks may use 192.168.4.x as well)
+            portal = bool(self.app.wifi) and self.app.wifi.ap_on and peer.startswith(PORTAL_PREFIX)
             if portal and self.app.wifi:
                 self.app.wifi.portal_activity()
             await self._route(w, method, path, query, body, portal)
@@ -160,6 +162,15 @@ class WebServer:
                 await self._json(w, {"error": err}, "400 Bad Request")
             else:
                 await self._json(w, app.state())
+        elif ep == "name" and method == "POST" and isinstance(body, dict) and wifi:
+            err = naming.save(body.get("name"))
+            if err:
+                await self._json(w, {"error": err}, "400 Bad Request")
+                return
+            wifi.rename()
+            if app.ha:
+                app.ha.renamed()
+            await self._json(w, app.state())
         elif ep == "update" and method == "POST" and isinstance(body, dict) and app.updater:
             app.updater.start("install" if body.get("action") == "install" else "check")
             await self._json(w, app.updater.status())

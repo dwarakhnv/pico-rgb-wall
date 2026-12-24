@@ -124,6 +124,14 @@ input[type=color]{width:100%;height:42px;border:0;background:none;padding:0}
 </section>
 
 <section>
+  <h2>Name</h2>
+  <div class="row"><input type="text" id="dname" maxlength="30" aria-label="Name" autocapitalize="words" autocorrect="off">
+  <button id="dsave" class="pri" style="flex:0 0 auto;width:auto">Save</button></div>
+  <p class="hint" id="dprev"></p>
+  <p class="hint" id="dmsg">Used for the web address and in Home Assistant. Give every Pico its own. Leave it empty for the standard name.</p>
+</section>
+
+<section>
   <h2>Home Assistant</h2>
   <p class="hint" id="hast"></p>
   <div class="row">
@@ -258,7 +266,7 @@ async function refresh(){
     try{$('tz').innerHTML=(await (await fetch('/api/timezones')).json()).map(t=>'<option value="'+t[0]+'">'+t[1]+'</option>').join('')}catch(e){}}
   if(!busy&&!Object.keys(pend).length&&!Object.keys(npend).length){ST=st;S=st.settings;N=st.night.config}
   paint();
-  paintHA(st.ha);paintUp(st.update);
+  paintName();paintHA(st.ha);paintUp(st.update);
   const w=st.wifi||{};
   $('net').textContent=w.state==='connected'?(w.ssid+' · '+w.ip):('WiFi: '+w.state);
   $('wifi').innerHTML=w.state==='connected'?('Connected to <b>'+w.ssid+'</b> at '+w.ip+' (http://'+w.hostname+'.local)'):
@@ -322,6 +330,26 @@ async function frame(){
       for(let i=0;i<dots.length;i++)if(dots[i])dots[i].setAttribute('fill','rgb('+b[i*3]+','+b[i*3+1]+','+b[i*3+2]+')')}catch(e){}}
   setTimeout(frame,250);
 }
+// ---- name
+const toHost=s=>s.toLowerCase().replace(/'/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+let nameFilled=false;
+function preview(){const w=ST&&ST.wifi;if(!w)return;
+  const n=$('dname').value.trim().replace(/\.local$/i,''),h=!n||n===w.default_name?w.default_host:toHost(n);
+  $('dprev').textContent=h?'Address: http://'+h+'.local':'Use at least one letter (a-z) or number.'}
+function paintName(){const w=ST.wifi;if(!w||!w.name)return;
+  document.title=w.name;document.querySelector('h1').textContent=w.name;
+  if(!nameFilled){nameFilled=true;$('dname').value=w.name}
+  $('dname').placeholder=w.default_name;preview()}
+$('dname').oninput=preview;
+function named(){const w=ST.wifi,u='http://'+w.hostname+'.local',m=$('dmsg');
+  m.textContent='Saved. It rejoins your WiFi now. In about 20 seconds open ';
+  for(const x of w.ip?[u,'http://'+w.ip]:[u]){const a=document.createElement('a');a.href=x;a.textContent=x;a.style.color='#93c5fd';if(m.children.length)m.append(' or ');m.append(a)}
+  m.append('. Home Assistant gets the new name by itself.')}
+$('dsave').onclick=async()=>{
+  try{const r=await post('/api/name',{name:$('dname').value}),j=await r.json();
+    if(!r.ok){$('dmsg').textContent=j.error+'.';return}
+    ST=j;nameFilled=false;paintName();named()}
+  catch(e){$('dmsg').textContent='Could not reach the lights.'}};
 $('power').onclick=()=>set({on:!S.on});
 $('nightbtn').onclick=()=>{if(ST)setN({active:!ST.night.active})};
 for(const [pre,f] of [['',set],['n_',setN]]){

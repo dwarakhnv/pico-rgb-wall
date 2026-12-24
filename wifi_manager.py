@@ -18,6 +18,7 @@ import asyncio
 import socket
 import network
 import config
+import naming
 import settings
 from time import ticks_ms, ticks_diff, ticks_add
 
@@ -31,7 +32,7 @@ SETUP = "setup"
 
 def _set_country_and_name():
     try:
-        network.hostname(config.HOSTNAME)
+        network.hostname(naming.host())
     except Exception:
         pass
     if config.WIFI_COUNTRY:
@@ -65,6 +66,7 @@ class WifiManager:
         self._portal_seen = None
         self.was_connected = False   # has been on WiFi since power-up
         self._rejoin = False
+        self._fresh = False          # restart the WiFi side before the next join
         self.joining = False         # a connection attempt is in progress
         self.seen = {}               # ssid -> (rssi dBm, channel, security) from last scan
 
@@ -72,7 +74,9 @@ class WifiManager:
     def status(self):
         return {"state": self.state, "ssid": self.ssid, "ip": self.ip,
                 "ap": self.ap_on, "joining": self.joining, "ap_ssid": config.AP_SSID,
-                "hostname": config.HOSTNAME, "error": self.last_error}
+                "hostname": naming.host(), "name": naming.name(),
+                "default_name": config.DEVICE_NAME, "default_host": config.HOSTNAME,
+                "error": self.last_error}
 
     def portal_activity(self):
         """Called by the web server for every request from a setup-network
@@ -100,6 +104,16 @@ class WifiManager:
     def rejoin(self):
         """Drop and rejoin the WiFi: for a link that looks up but is dead."""
         self._rejoin = True
+
+    def rename(self):
+        """The name changed. The .local name is only read when the WiFi side
+        starts, so restart it (the lights carry on)."""
+        _set_country_and_name()
+        self._restart()
+
+    def _restart(self):
+        self._fresh = True
+        self._rejoin = self.state == CONNECTED
 
     def forget(self):
         settings.forget_wifi()
@@ -227,6 +241,14 @@ class WifiManager:
         print("WiFi: '%s' seen: signal %d dBm (%s), channel %d, security %d"
               % (ssid, rssi, q, ch, sec))
 
+    def _no_power_save(self):
+        """A dozing WiFi chip makes the web page slow and misses messages meant
+        for everyone, such as "who is rgbclock.local?"."""
+        try:
+            self.sta.config(pm=0xa11140)
+        except Exception:
+            pass
+
     def _reset_radio(self):
         """A failed join can leave the WiFi chip stuck; power-cycling the
         station interface clears it (the setup network stays up)."""
@@ -244,18 +266,16 @@ class WifiManager:
         if prev != SETUP:
             self.state = CONNECTING
         self.ssid = ssid
-        if self.ap_on:
+        if self.ap_on or self._fresh:
             # The chip's network stack sends internet traffic through whichever
             # interface was switched on last. If that is the setup network, the
             # web page works but the internet doesn't (no time, no updates). So
             # switch the station side on again, to make it the last one.
+            self._fresh = False
             self._reset_radio()
         sta = self.sta
         sta.active(True)
-        try:
-            sta.config(pm=0xa11140)     # no power-save: snappier web page
-        except Exception:
-            pass
+        self._no_power_save()
         try:
             sta.disconnect()
         except Exception:
@@ -279,6 +299,7 @@ class WifiManager:
         for _ in range(timeout_s * 4):
             if sta.isconnected():
                 self.ip = sta.ifconfig()[0]
+                self._no_power_save()   # again, now that it has joined
                 self.last_error = ""
                 print("WiFi: connected, IP", self.ip)
                 return True
@@ -336,6 +357,10 @@ class WifiManager:
         self.ap_on = False
         self._ap_off_at = None
         print("Setup network off")
+        # Both networks share one list in the chip of the group addresses to
+        # listen to, and closing this one empties it. The Pico then no longer
+        # hears anyone asking for its .local name. Rejoining fills it again.
+        self._restart()
 
 
 # ---------------------------------------------------------------- DNS

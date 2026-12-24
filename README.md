@@ -51,6 +51,17 @@ Timings, the AP name and the password are in `config.py`.
   Once per boot. **Turning off** goes dark from right to left. Timings are
   `INTRO_*` and `OFF_SWEEP_MS` in `config.py`.
 
+## Several Picos on one network
+
+Give each its own **Name** on its web page, e.g. *Kitchen Clock*. That one name is
+used for the address (`http://kitchen-clock.local`) and for the device in Home
+Assistant. Its scenes start with it too. It is kept in `name.json` on the Pico, so
+updates don't touch it. Two new Picos running this project both start as
+`nanopixel.local`: open them by IP address first and name them.
+
+Give the Pico a fixed address in your router as well: `.local` names don't work on
+every device and network, the IP address does.
+
 ## Updating from GitHub
 
 The files of this folder are the top level of a **public** GitHub repo, named in
@@ -67,7 +78,7 @@ an update after you pressed **Check for updates**.
   errors and be on WiFi for 30 seconds within 3 minutes. If it doesn't manage that in
   two starts, the old version is put back.
 - Never updated this way: `boot.py`,
-  MicroPython itself, and `wifi.json` / `mqtt.json` / `settings.json`, which stay on
+  MicroPython itself, and `wifi.json` / `mqtt.json` / `settings.json` / `name.json`, which stay on
   the Pico and must never be committed.
 - Files deleted from the repo stay on the Pico, unused.
 - Editing `config.py` on the Pico only? The next update overwrites it. Change it in
@@ -81,6 +92,7 @@ an update after you pressed **Check for updates**.
 | `config.py` | Colour order, power estimate, frame rate, WiFi/AP settings |
 | `main.py` | Boot: LEDs first, then WiFi + web server |
 | `wifi_manager.py` | Joins WiFi, falls back to the setup network + captive portal, reconnects |
+| `naming.py` | The name of this Pico: `.local` address and Home Assistant |
 | `fast.py` | Smoothing: eases every change in so nothing flickers |
 | `PixelLayoutMapper/` | PC tool to redo the layout; never goes on the Pico |
 | `leds.py` | PIO + DMA WS2812B driver, one state machine per data pin, power limiter |
@@ -101,7 +113,7 @@ an update after you pressed **Check for updates**.
 `POST /api/favorites {"action":"add","name":"Movie"}` / `{"action":"apply|update|delete","id":1}` / `{"action":"rename","id":1,"name":"..."}`,
 `POST /api/night {"enabled":true,"start":"22:00","end":"07:00","brightness":10,...}` / `{"active":true}` (the button),
 `POST /api/cycle {"enabled":true,"minutes":30,"items":["aurora",1]}` (a number is a favourite's id) / `{"next":true}`,
-`GET /api/timezones`, `POST /api/homeassistant {"host","port","user","password"}`,
+`POST /api/name {"name":"Living Room Art"}`, `GET /api/timezones`, `POST /api/homeassistant {"host","port","user","password"}`,
 `POST /api/test {"mode":"piece","piece":"T3"}` / `{"mode":"walk"}` / `{"mode":"outputs"}` / `{}`,
 `POST /api/update {"action":"check|install"}`, `GET|POST /api/wifi`, `GET /api/scan`, `POST /api/forget`, `POST /api/reboot`.
 

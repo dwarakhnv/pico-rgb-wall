@@ -103,6 +103,8 @@ async def main():
     if machine.reset_cause() == machine.WDT_RESET:
         # The chip reports an ordinary software restart the same way.
         log("restarted by the program (reboot button, update, crash) or the watchdog")
+    else:
+        log("started after power was off or dipped (or the reset pin)")
 
     # ---- 1. LEDs
     from leds import Strips
@@ -138,6 +140,7 @@ async def main():
     # ---- 2. WiFi (imported here so a WiFi problem can't stop the LEDs)
     from wifi_manager import WifiManager, AP_IP
     from web_server import WebServer
+    import naming
     wifi = WifiManager(log=log)
     app.wifi = wifi
     creds = settings.load_wifi()
@@ -145,7 +148,7 @@ async def main():
     ip = await wifi.boot()
     if ip:
         print("[boot] on WiFi '%s' -> http://%s  or  http://%s.local"
-              % (wifi.ssid, ip, config.HOSTNAME))
+              % (wifi.ssid, ip, naming.host()))
     else:
         print("[boot] setup network '%s' (password '%s') -> http://%s"
               % (config.AP_SSID, config.AP_PASSWORD, AP_IP))

@@ -11,6 +11,7 @@
 import asyncio
 import json
 import struct
+import naming
 import settings
 from timekeeping import ticks_ms, ticks_diff
 
@@ -145,18 +146,19 @@ class MQTT:
 
 # ---------------------------------------------------------------- the link
 class HaLink:
-    """Base class. A project sets BASE and NAME and fills in the methods under
-    "for the project" below."""
+    """Base class. A project sets BASE and fills in the methods under "for the
+    project" below. The device name in Home Assistant comes from naming.py."""
 
-    BASE = "light"              # topics: <BASE>/state, <BASE>/<x>/set
-    NAME = "Light"              # device name in Home Assistant
+    BASE = "light"              # kind of device, the start of its id
 
     def __init__(self, wifi, updater=None):
         self.wifi = wifi
         self.updater = updater
-        self.status_topic = self.BASE + "/status"
-        self.state_topic = self.BASE + "/state"
         self.id = self._device_id()
+        # Topics start with the id: two Picos running the same project must not
+        # hear each other's commands.
+        self.status_topic = self.id + "/status"
+        self.state_topic = self.id + "/state"
         self.state = "off"          # off | waiting | connecting | connected | error
         self.error = ""
         self.cfg = settings.load_mqtt()
@@ -176,12 +178,12 @@ class HaLink:
         return self.values()
 
     def values(self):
-        """The state as a dict, sent as JSON to <BASE>/state."""
+        """The state as a dict, sent as JSON to <id>/state."""
         return {}
 
     def entities(self):
         """Yield (component, object id, extra config). The state topic, command
-        topic <BASE>/<object id>/set etc. are filled in here."""
+        topic <id>/<object id>/set etc. are filled in here."""
         return ()
 
     def extras_version(self):
@@ -193,7 +195,7 @@ class HaLink:
         return ()
 
     def command(self, what, payload):
-        """A message arrived on <BASE>/<what>/set."""
+        """A message arrived on <id>/<what>/set."""
 
     # ------------------------------------------------------------ web page
     def status(self):
@@ -226,6 +228,11 @@ class HaLink:
         self._reload = True
         self._wake.set()
         return None
+
+    def renamed(self):
+        """Send everything again, with the new name."""
+        self._reload = True
+        self._wake.set()
 
     # ------------------------------------------------------------ connection
     def _online(self):
@@ -311,7 +318,7 @@ class HaLink:
     async def _session(self, m):
         c = self.cfg
         await m.connect(c["host"], c["port"], c["user"], c["password"], self.id)
-        await m.subscribe(self.BASE + "/+/set")
+        await m.subscribe(self.id + "/+/set")
         for topic, payload in self._discovery():
             await m.publish(topic, payload)
         extras = sent = sent_upd = None
@@ -334,7 +341,7 @@ class HaLink:
                 upd = self._update_state()
                 if upd != sent_upd:
                     sent_upd = upd
-                    await m.publish(self.BASE + "/update", json.dumps(upd))
+                    await m.publish(self.id + "/update", json.dumps(upd))
             if first:                       # only once everything is in place
                 first = False
                 await m.publish(self.status_topic, "online")
@@ -349,7 +356,7 @@ class HaLink:
         return "%s/%s/%s/%s/config" % (DISCOVERY, kind, self.id, obj)
 
     def _discovery(self):
-        dev = {"identifiers": [self.id], "name": self.NAME,
+        dev = {"identifiers": [self.id], "name": naming.name(),
                "manufacturer": "DIY", "model": "Pico 2 W",
                "configuration_url": "http://%s/" % self.wifi.ip}
         for kind, obj, extra in self.entities():
@@ -361,15 +368,15 @@ class HaLink:
                 if kind != "light":
                     cfg["value_template"] = "{{ value_json.%s }}" % obj
             if kind != "sensor":
-                cfg["command_topic"] = "%s/%s/set" % (self.BASE, obj)
+                cfg["command_topic"] = "%s/%s/set" % (self.id, obj)
             cfg.update(extra)
             yield self._topic(kind, obj), json.dumps(cfg)
         if self.updater:
             yield self._topic("update", "update"), json.dumps({
                 "name": "Firmware", "unique_id": self.id + "_update",
                 "availability_topic": self.status_topic, "device": dev,
-                "state_topic": self.BASE + "/update",
-                "command_topic": self.BASE + "/update/set",
+                "state_topic": self.id + "/update",
+                "command_topic": self.id + "/update/set",
                 "payload_install": "install", "device_class": "firmware",
                 "entity_category": "config"})
 
@@ -377,7 +384,7 @@ class HaLink:
         u = self.updater
         busy = u.busy in ("installing", "restarting")
         d = {"installed_version": u.installed_name(), "latest_version": u.latest_name(),
-             "title": self.NAME, "in_progress": busy,
+             "title": naming.name(), "in_progress": busy,
              "update_percentage": u.percent if busy else None}
         if u.changed:
             d["release_summary"] = u.latest["message"]

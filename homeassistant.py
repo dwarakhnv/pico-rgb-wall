@@ -8,6 +8,7 @@
 #   scenes   one per favourite
 
 import json
+import naming
 from engine import PATTERNS, IGNORES_COLOR1
 from ha_link import HaLink
 from settings import hex_to_rgb
@@ -26,7 +27,6 @@ BOTH_OPTIONS = [n for n in LAYER_OPTIONS if KEY[n] != "off"]
 
 class HomeAssistant(HaLink):
     BASE = "nanopixel"
-    NAME = "NanoPixel"
 
     def __init__(self, app, wifi, updater=None):
         super().__init__(wifi, updater)
@@ -84,13 +84,15 @@ class HomeAssistant(HaLink):
     def extras(self):
         """One scene per favourite; None removes unused ones, also those deleted
         while Home Assistant was unreachable."""
+        me = naming.name() + " " if naming.custom() else ""
         favs = {f["id"]: f["name"] for f in self.app.settings["favorites"]}
         for i in range(1, max([self.app.MAX_FAVORITES] + list(favs)) + 1):
             # No "device" here: Home Assistant would put its name in front, and
-            # "activate Movie Night" is nicer to say.
+            # "activate Movie Night" is nicer to say. Lights with a name
+            # of their own do get it: there may be several with a "Movie Night".
             yield "scene", "fav%d" % i, {
-                "name": favs[i], "unique_id": "%s_fav%d" % (self.id, i),
-                "command_topic": self.BASE + "/favorite/set", "payload_on": str(i),
+                "name": me + favs[i], "unique_id": "%s_fav%d" % (self.id, i),
+                "command_topic": self.id + "/favorite/set", "payload_on": str(i),
                 "availability_topic": self.status_topic,
                 "icon": "mdi:star"} if i in favs else None
 

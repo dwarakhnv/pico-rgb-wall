@@ -37,7 +37,7 @@ MAX_PACK = 1000000          # bytes
 TIMEOUT_S = 20
 
 # Never updated: the safety net itself, and files made on the Pico.
-KEEP = ("boot.py", "settings.json", "wifi.json", "mqtt.json")
+KEEP = ("boot.py", "settings.json", "wifi.json", "mqtt.json", "name.json")
 INSTALLED = "ota/installed.json"
 CHECKS = "ota/checks.json"      # when GitHub was last contacted, and how often
 

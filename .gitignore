@@ -1,6 +1,7 @@
 # Made on the Pico: passwords and personal settings. Never commit these.
 wifi.json
 mqtt.json
+name.json
 settings.json
 !.vscode/settings.json
 crash.log
